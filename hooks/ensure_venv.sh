@@ -7,10 +7,13 @@ VENV="$ROOT/.venv"
 REQ="$ROOT/requirements.txt"
 STAMP="$VENV/.requirements.sha"
 
+PY="$VENV/bin/python"; [ -x "$VENV/Scripts/python.exe" ] && PY="$VENV/Scripts/python.exe"
+
 want="$(shasum -a 256 "$REQ" | cut -d' ' -f1)"
-if [ -x "$VENV/bin/python" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$want" ]; then
+if [ -x "$PY" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$want" ]; then
     exit 0
 fi
 python3 -m venv "$VENV" >/dev/null
-"$VENV/bin/python" -m pip install --quiet --disable-pip-version-check -r "$REQ" >/dev/null
+PY="$VENV/bin/python"; [ -x "$VENV/Scripts/python.exe" ] && PY="$VENV/Scripts/python.exe"
+"$PY" -m pip install --quiet --disable-pip-version-check -r "$REQ" >/dev/null
 echo "$want" > "$STAMP"

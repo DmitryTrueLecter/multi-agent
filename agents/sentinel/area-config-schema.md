@@ -10,6 +10,8 @@ Source-of-truth structure for `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/ar
 | `dev.yml` | dev | role-specific for dev: `role`, `context`, `write` paths, dev `guidelines` |
 | `qa.yml` | qa | role-specific for qa: `role`, `context`, `visible_signatures` (optional; qa greps exported declarations when absent), `checks`, `edge_cases`, `migration_checks` |
 
+`role` states what the agent owns and where its boundary is; `context` states the expertise it brings — ≤4 lines in the shape "You work with <stack>. You think in terms of <concepts>." A rule inside `context` belongs in `guidelines` (dev) or `checks` (qa).
+
 **Rule:** if more than one role reads the field, it lives in `area.yml`. Role-specific behavior (what exactly one role uniquely consumes) lives in the role overlay. The duplication smell — same value appearing in `dev.yml` and `qa.yml` of the same area — indicates the field belongs in `area.yml`.
 
 **Devops is project-scoped, not area-scoped.** Devops has no `areas/<area>/devops.yml` overlay. Its write fence — `config.yml → devops_paths` — is a top-level project key, defined once per project. Knowledge files (environments, runbooks) live at `${CLAUDE_PROJECT_DIR}/.claude/dma/devops/` (project-local), not under `areas/`. Do not propose moving devops into the area model: an area's defining trait is that dev / qa / reviewer share a code surface; devops does not share a surface with any area.
