@@ -119,6 +119,17 @@ class Linear:
                               f"(has: {', '.join(sorted(self.states()))})")
         return state
 
+    def project_id(self, name):
+        """The id of the project this team's issues are filed under. Board searches
+        filter by project name, so an issue created without one is never found."""
+        data = self.call(
+            "query Project($name: String!) { projects(filter: {name: {eq: $name}}, first: 10)"
+            " { nodes { id name teams { nodes { key } } } } }", {"name": name})
+        for node in data["projects"]["nodes"]:
+            if any(t["key"] == self.team_key for t in node["teams"]["nodes"]):
+                return node["id"]
+        raise LinearError(f"no project named '{name}' in team {self.team_key}")
+
     def label_ids(self, names):
         """Resolve label names to ids, creating the ones this team does not have.
         A name can exist twice — team-scoped and workspace-wide; the team's wins."""
@@ -176,19 +187,29 @@ class Linear:
             " { nodes { type issue { identifier state { name } } } } } }", {"id": key})
         return [n["issue"] for n in data["issue"]["inverseRelations"]["nodes"] if n["type"] == "blocks"]
 
-    def search(self, status=None, status_not=None, labels=None, parent=None, project=None, exclude_key=None):
+    def search(self, status=None, status_not=None, labels=None, parent=None, project=None,
+               exclude_key=None, kind=None):
         conditions = {"team": {"key": {"eq": self.team_key}}}
+        state = {}
         if status:
-            conditions["state"] = {"name": {"eqIgnoreCase": status}}
+            state["eqIgnoreCase"] = status
         if status_not:
-            conditions["state"] = {"name": {"neqIgnoreCase": status_not}}
+            state["neqIgnoreCase"] = status_not
+        if state:
+            conditions["state"] = {"name": state}
         if labels:
             # one `labels` key cannot carry two names, so AND them explicitly
             conditions["and"] = [{"labels": {"name": {"eq": name}}} for name in labels]
         if parent:
-            conditions["parent"] = {"identifier": {"eq": parent}}
+            # NullableIssueFilter has no `identifier`; its `id` comparator takes the key too.
+            conditions["parent"] = {"id": {"eq": parent}}
         if project:
             conditions["project"] = {"name": {"eq": project}}
+        # Linear has one issue type: a group is an issue with sub-issues, a task one without.
+        if kind == "group":
+            conditions["children"] = {"some": {}}
+        elif kind == "task":
+            conditions["children"] = {"length": {"eq": 0}}
         query = ("query Issues($filter: IssueFilter, $after: String) {"
                  " issues(filter: $filter, first: 50, after: $after) {"
                  " nodes { identifier title state { name } labels(first: 50) { nodes { name } }"

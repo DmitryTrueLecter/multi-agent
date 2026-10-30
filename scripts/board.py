@@ -242,8 +242,11 @@ def cmd_list(argv):
         issue.die("--type must be task or group")
 
     limit = 50
-    rows = tracker.search(status=filters.get("status"), label=filters.get("label"),
-                          parent=filters.get("parent"), kind=filters.get("type"))
+    try:
+        rows = tracker.search(status=filters.get("status"), label=filters.get("label"),
+                              parent=filters.get("parent"), kind=filters.get("type"))
+    except Exception as e:                       # the backend's own transport / query error
+        issue.die(str(e))
     truncated = " (truncated — narrow the filters)" if len(rows) == limit else ""
     print(f"{len(rows)} issue(s){truncated}")
     for row in rows:

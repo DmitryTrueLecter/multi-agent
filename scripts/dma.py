@@ -21,7 +21,18 @@ import workspace
 import worktree
 
 
+def utf8_output():
+    """Tracker text carries emoji and non-Latin scripts; a Windows console code
+    page (cp1251, cp1252) cannot encode them and print() would crash mid-output."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv):
+    utf8_output()
     if len(argv) < 2:
         print(__doc__.strip(), file=sys.stderr)
         return 1
