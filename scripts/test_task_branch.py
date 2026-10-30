@@ -340,6 +340,30 @@ def test_prepare_on_a_rerun_does_not_resync_the_epic(remote):
     assert git(remote.seed, "rev-parse", "origin/ai/E-1") == epic_before, "no sync on a re-run"
 
 
+def test_prepare_resumes_a_local_only_branch_without_resyncing(remote):
+    """An attempt that stopped before its first push leaves the task branch local
+    only; the next prepare resumes it instead of trying to cut it again."""
+    remote.new_branch("ai/E-1")
+    remote.commit("ai/E-1", "epic.txt")
+    wt = remote.seed_worktree("T-2")
+    rc, out = dma("prepare", wt, "T-2", "E-1")
+    assert rc == 0, out
+    (wt / "unpushed.txt").write_text("u")
+    git(wt, "add", "unpushed.txt"); git(wt, "commit", "-q", "-m", "unpushed")
+
+    remote.commit("dev", "later-dev.txt")
+    remote.fetch()
+    epic_before = git(remote.seed, "rev-parse", "origin/ai/E-1")
+
+    rc, out = dma("prepare", wt, "T-2", "E-1")
+    assert rc == 0, out
+    assert "MODE=rerun" in out
+    assert branch_of(wt) == "ai/T-2"
+    assert (wt / "unpushed.txt").exists(), "the unpushed commit survives"
+    remote.fetch()
+    assert git(remote.seed, "rev-parse", "origin/ai/E-1") == epic_before, "no sync on a resume"
+
+
 # ------------------------------------------------------------------ create-epic
 
 def dma_epic(command, workspace, epic):

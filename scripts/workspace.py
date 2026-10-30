@@ -88,19 +88,21 @@ def prepare(key, workspace_path=None, epic_key=None, area=None, create=None):
 def remove(key):
     """Try every checkout the project knows: the worktree sits in the repo of the
     area that owned the task, which the caller no longer needs to know."""
-    removed = []
+    removed, kept = [], 0
     for workspace_path in worktree.candidate_workspaces():
         try:
             ok, message = worktree.remove(workspace_path, key)
         except worktree.WorktreeError as e:
             print(f"WARNING {e}")
+            kept += 1
             continue
         if ok:
             removed.append(message)
             print(message)
         elif "no worktree at" not in message:
             print(f"WARNING {message}")
-    if not removed:
+            kept += 1
+    if not removed and not kept:
         print(f"no worktree for {key}")
     return removed
 

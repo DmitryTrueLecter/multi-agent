@@ -21,10 +21,55 @@ Exit codes: 0 ok · 1 error (git failure, or a setup command that failed)
 """
 
 import os
+import shutil
 import subprocess
 import sys
 
 import issue
+
+
+def link(source, target):
+    """A symlink. On Windows without the symlink privilege (no Developer Mode, not
+    elevated) the fallback is a copy, said out loud — never a junction: `git
+    worktree remove` recurses through a junction and deletes the source's files."""
+    if os.path.lexists(target):
+        os.remove(target)                       # a dangling link from an earlier run
+    try:
+        os.symlink(source, target, target_is_directory=os.path.isdir(source))
+        return "linked"
+    except OSError as e:
+        if os.name != "nt":
+            raise
+        print(f"WARNING cannot symlink on this machine ({e.strerror}); copying instead — "
+              f"enable Windows Developer Mode to get a link", file=sys.stderr)
+    if os.path.isdir(source):
+        shutil.copytree(source, target, symlinks=True)
+    else:
+        shutil.copy2(source, target)
+    return "copied"
+
+
+def setup_shell(command):
+    """argv for one setup command. Commands are written for a POSIX shell; on
+    Windows `shell=True` means cmd.exe, so Git's bash runs them when it is there."""
+    if os.name != "nt":
+        return command, True
+    bash = git_bash()
+    return ([bash, "-c", command], False) if bash else (command, True)
+
+
+def git_bash():
+    """Git for Windows' bash.exe, located from git itself. Not `which bash`: on
+    Windows that is often System32\\bash.exe, which runs the command inside WSL."""
+    git_exe = shutil.which("git")
+    if not git_exe:
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.realpath(git_exe)))     # …/Git/cmd → …/Git
+    for candidate in (os.path.join(root, "bin", "bash.exe"),
+                      os.path.join(os.path.dirname(root), "bin", "bash.exe")):  # …/Git/mingw64/bin
+        if os.path.exists(candidate):
+            return candidate
+    return None
 
 
 class WorktreeError(Exception):
@@ -85,11 +130,11 @@ def provision(path, root):
         target = os.path.join(path, entry)
         if os.path.exists(source) and not os.path.exists(target):
             os.makedirs(os.path.dirname(target), exist_ok=True)
-            subprocess.run(["ln", "-snf", source, target], check=True)
-            print(f"linked {entry}")
+            print(f"{link(source, target)} {entry}")
 
     for command in worktree_config.get("setup_commands") or []:
-        if subprocess.run(command, shell=True, cwd=path).returncode != 0:
+        argv, shell = setup_shell(command)
+        if subprocess.run(argv, shell=shell, cwd=path).returncode != 0:
             raise WorktreeError(f"setup command failed in {path}: {command}")
         print(f"ran {command}")
 
