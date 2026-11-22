@@ -63,16 +63,21 @@ def worktree_path(workspace_path, key):
 
 
 MARK = "dma-provisioned"
+TASK_MARKER = "dma-task.json"
 
 
-def mark_path(worktree):
-    """Kept in git's private per-worktree directory, so it never shows up as a
-    stray file in the tree the agent works in."""
+def private_path(worktree, name):
+    """A file in git's private per-worktree directory: never a stray file in the
+    tree the agent works in, never committed, gone with the worktree."""
     git_dir = subprocess.run(["git", "-C", worktree, "rev-parse", "--absolute-git-dir"],
                              capture_output=True, text=True)
     if git_dir.returncode != 0:
         raise WorktreeError(f"not a git worktree: {worktree}\n{git_dir.stderr.strip()}")
-    return os.path.join(git_dir.stdout.strip(), MARK)
+    return os.path.join(git_dir.stdout.strip(), name)
+
+
+def mark_path(worktree):
+    return private_path(worktree, MARK)
 
 
 def provision(path, root):

@@ -1,0 +1,87 @@
+"""dma checks — the area's deterministic checks, run in a task's worktree.
+
+    dma checks <KEY> [--area <area>] [--workspace <path>]
+
+`area.yml → check_commands` is a list of shell commands (greps, linters,
+architecture contracts) that must all exit 0 before dev's work leaves the
+worktree. `dma issue handoff` runs them as its gate (CHECKS_FAILED, exit 5)
+for a handoff from dev or devops to anyone but team-lead; this command runs
+the same set on demand so dev sees the result before handing off.
+
+Each command runs from the worktree root with `sh -c`; its output is printed
+only when it fails. Exit 0 when every command passed or the area declares
+none, 5 when any failed.
+"""
+
+import os
+import subprocess
+import sys
+
+import issue
+import worktree
+
+CHECKS_FAILED = 5
+
+
+def load_check_commands(area):
+    if not area:
+        return []
+    area_yml = os.path.join(issue.PROJECT_DIR, ".claude", "dma", "areas", area, "area.yml")
+    if not os.path.exists(area_yml):
+        return []
+    import yaml
+    with open(area_yml) as f:
+        return list((yaml.safe_load(f) or {}).get("check_commands") or [])
+
+
+def run(commands, workspace):
+    """[(command, returncode, output)] for every command, in order; nothing
+    short-circuits, so one report names every failure."""
+    results = []
+    for command in commands:
+        proc = subprocess.run(command, shell=True, cwd=workspace, capture_output=True, text=True)
+        results.append((command, proc.returncode, (proc.stdout + proc.stderr).strip()))
+    return results
+
+
+def report(results):
+    failed = [r for r in results if r[1] != 0]
+    for command, code, output in results:
+        if code == 0:
+            print(f"ok    {command}")
+        else:
+            print(f"FAIL  {command}  (exit {code})")
+            for line in output.splitlines()[:40]:
+                print(f"      {line}")
+    return not failed
+
+
+def task_workspace(key, area, workspace_override=None):
+    base = workspace_override or worktree.area_workspace(area)
+    return os.path.join(worktree.repo_root(base), ".worktrees", key)
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 1
+    key, rest = argv[0], argv[1:]
+    options = dict(zip(rest[::2], rest[1::2]))
+    area = options.get("--area")
+    if area is None:
+        import tracker as tracker_module
+        import workspace as workspace_module
+        area, _, _ = workspace_module.resolve(key, tracker_module.open_tracker(issue.load_config()))
+    commands = load_check_commands(area)
+    if not commands:
+        print(f"no check_commands for area {area}")
+        return 0
+    path = task_workspace(key, area, options.get("--workspace"))
+    if not os.path.isdir(path):
+        print(f"no worktree at {path}", file=sys.stderr)
+        return 1
+    return 0 if report(run(commands, path)) else CHECKS_FAILED
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

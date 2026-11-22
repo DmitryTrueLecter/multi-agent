@@ -160,6 +160,27 @@ def test_prepare_reports_a_failing_setup_command_and_cuts_no_branch(project):
     assert branch_of(project / ".worktrees" / "T-1") == "HEAD", "the branch half must not run"
 
 
+def test_prepare_leaves_the_task_marker_the_write_fence_reads(project):
+    """The hook fences a worktree only through this marker: no marker, no fence."""
+    (project / ".claude" / "dma" / "areas" / "api").mkdir(parents=True)
+    (project / ".claude" / "dma" / "areas" / "api" / "dev.yml").write_text(
+        "write:\n  - apps/api/**\n")
+    (project / ".claude" / "dma" / "config.yml").write_text(
+        CONFIG + "devops_paths:\n  - deploy/**\n")
+    rc, out = dma("prepare", "T-1", "--workspace", project, "--area", "api", "--create")
+    assert rc == 0, out
+    worktree = project / ".worktrees" / "T-1"
+    marker_path = git(worktree, "rev-parse", "--absolute-git-dir") + "/dma-task.json"
+    import json
+    marker = json.load(open(marker_path))
+    assert marker["key"] == "T-1"
+    assert marker["area"] == "api"
+    assert marker["write"] == ["apps/api/**"]
+    assert marker["devops_paths"] == ["deploy/**"]
+    assert marker["role"] is None, "overrides skip the issue read, so no role is known"
+    assert not (worktree / "dma-task.json").exists(), "nothing stray in the tree"
+
+
 # ------------------------------------------------------------------ remove
 
 def test_remove_gives_the_work_area_back(project):

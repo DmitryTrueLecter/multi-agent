@@ -26,8 +26,11 @@ Exit codes: 0 ok · 1 error · 2 provider not supported · 10 epic branch missin
             11 epic sync conflict · 13 task branch or base missing on the remote
 """
 
+import json
 import os
 import sys
+
+import yaml
 
 import issue
 import task_branch
@@ -82,7 +85,32 @@ def prepare(key, workspace_path=None, epic_key=None, area=None, create=None):
         task_branch.prepare(path, settings, key, epic_key)
     else:
         task_branch.checkout(path, settings, key, epic_key, create=False)
+    write_task_marker(path, key, area, role if workspace_path is None or create is None else None)
     return path
+
+
+def write_task_marker(path, key, area, role):
+    """What the write-scope hook needs to fence this worktree, resolved once here
+    so the hook stays stdlib-only: the role, and the globs that bound it. Lives in
+    git's private per-worktree directory (see worktree.private_path)."""
+    config = issue.load_config()
+    write = []
+    if area:
+        dev_yml = os.path.join(issue.PROJECT_DIR, ".claude", "dma", "areas", area, "dev.yml")
+        if os.path.exists(dev_yml):
+            with open(dev_yml) as f:
+                write = list((yaml.safe_load(f) or {}).get("write") or [])
+    marker = {
+        "key": key,
+        "area": area,
+        "role": role,
+        "write": write,
+        "devops_paths": list(config.get("devops_paths") or []),
+    }
+    with open(worktree.private_path(path, worktree.TASK_MARKER), "w") as f:
+        json.dump(marker, f, indent=2)
+        f.write("\n")
+    return marker
 
 
 def remove(key):

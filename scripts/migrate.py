@@ -2,6 +2,7 @@
 
     dma migrate settings [--dry-run]   permissions.deny + sandbox in .claude/settings.json
     dma migrate launch   [--dry-run]   `auto` instead of `bypassPermissions` in .claude/dma/Justfile
+    dma migrate rules    [--dry-run]   mechanical ENFORCEMENT greps → check_commands, guidelines → .claude/rules
     dma migrate all      [--dry-run]   every step above, in order
 
 Every step is additive and idempotent: it never removes a key, never rewrites a
@@ -23,10 +24,13 @@ file to excluded commands too, so `.mcp.json` is kept readable for the CLI and
 guarded by the Read deny rule plus the Bash hook instead.
 """
 
+import datetime
 import json
 import os
 import subprocess
 import sys
+
+import migrate_rules
 
 PROJECT_DIR = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -226,7 +230,11 @@ def step_launch(project_dir, dry_run):
     print(f"launch: wrote {path}")
 
 
-STEPS = {"settings": step_settings, "launch": step_launch}
+def step_rules(project_dir, dry_run):
+    migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat())
+
+
+STEPS = {"settings": step_settings, "launch": step_launch, "rules": step_rules}
 
 
 def main(argv):
@@ -239,7 +247,7 @@ def main(argv):
     if "--project" in rest:
         project_dir = os.path.realpath(rest[rest.index("--project") + 1])
     if step == "all":
-        for name in ("settings", "launch"):
+        for name in ("settings", "launch", "rules"):
             STEPS[name](project_dir, dry_run)
         return 0
     if step not in STEPS:

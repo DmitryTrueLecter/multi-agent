@@ -9,11 +9,13 @@
     dma pr open ...                               a pull request       — scripts/pr.py
     dma sentinel flag ...                         a prompt defect      — scripts/sentinel.py
     dma migrate <settings|launch|all> ...         project-local files  — scripts/migrate.py
+    dma checks <KEY> ...                          area check_commands  — scripts/checks.py
 """
 
 import sys
 
 import board
+import checks
 import issue
 import migrate
 import pr
@@ -44,6 +46,8 @@ def main(argv):
         return board.main(rest)
     if group == "migrate":
         return migrate.main(rest)
+    if group == "checks":
+        return checks.main(rest)
     print(__doc__.strip(), file=sys.stderr)
     return 1
 

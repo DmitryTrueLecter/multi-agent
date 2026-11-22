@@ -353,6 +353,7 @@ def cmd_handoff(tracker, config, key, to_role, body):
 
     status_key, new_agent_label = HANDOFF_TARGETS[to_role]
     tracker.validate_status(status_key)        # before any write
+    gate_checks(key, from_role, to_role, area)  # before any write
 
     new_labels = [l for l in labels if not l.startswith("agent:") and l != "needs-decision"]
     if new_agent_label:
@@ -373,6 +374,25 @@ def cmd_handoff(tracker, config, key, to_role, body):
 
     if to_role == "done":
         remove_worktrees(key)
+
+
+def gate_checks(key, from_role, to_role, area):
+    """A dev or devops handoff leaves the worktree only when the area's
+    check_commands pass there. Escalation to team-lead is the way out when
+    they cannot, so it is never gated. No worktree → nothing to run."""
+    if from_role not in ("dev", "devops") or to_role == "team-lead":
+        return
+    import checks
+
+    commands = checks.load_check_commands(None if area == "-" else area)
+    if not commands:
+        return
+    path = checks.task_workspace(key, None if area == "-" else area)
+    if not os.path.isdir(path):
+        return
+    if not checks.report(checks.run(commands, path)):
+        die(f"CHECKS_FAILED {key}: fix the failures above in {path} and hand off again, "
+            f"or hand off to team-lead", checks.CHECKS_FAILED)
 
 
 def remove_worktrees(key):
