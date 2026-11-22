@@ -142,6 +142,10 @@ DENY = [
         "Reading .env files via shell is blocked — same policy as Read(**/.env). Ask the user if you need a specific value.",
     ),
     (
+        re.compile(r"(?<![\w-])\.mcp\.json(?![\w.])"),
+        "Any shell command naming .mcp.json is blocked — it holds tracker and VCS credentials. The plugin CLI (`dma …`) reads them itself; nothing else needs the file, and the user edits it by hand.",
+    ),
+    (
         re.compile(r"\b(?:ls|cat|head|tail|less|more|bat|grep)\b[^|;&]*[/~]\.ssh(?:\b|/)"),
         "Reading ~/.ssh contents via shell is blocked — exposes SSH key material.",
     ),

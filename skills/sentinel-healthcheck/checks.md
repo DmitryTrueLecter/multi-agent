@@ -147,7 +147,35 @@ Pure visibility; never a FAIL, never auto-fixed.
 - **HC-HYG-003** — Tasks in `awaiting_merge` for >7 days. Same shape.
 - **HC-HYG-004** — Tasks in `awaiting_ops` for >7 days. Same shape.
 
-## Stage 6 — Worktrees
+## Stage 6 — Security floor
+
+The limits an agent cannot talk its way past live in the project's own `.claude/settings.json` (deny rules act in every permission mode, a hook cannot override them, and a plugin cannot ship them) and in the OS sandbox. `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate settings` writes both additively; these checks say when it has not been run or the project drifted.
+
+- **HC-SEC-001** — `${CLAUDE_PROJECT_DIR}/.claude/settings.json` → `permissions.deny` contains every rule `scripts/migrate.py → DENY_RULES` lists.
+  - Severity: CRITICAL. Without `Read(./.mcp.json)` and the `.env` rules, any agent reads tracker and VCS credentials with one tool call.
+  - Detection: parse the file; report each missing rule. A missing file fails every rule.
+  - Auto-fix: `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate settings` (additive; never removes or rewrites what the project set).
+  - Manual fix: same command, or add the rules by hand.
+
+- **HC-SEC-002** — `.claude/settings.json` → `sandbox.enabled` is `true` and `sandbox.excludedCommands` includes `dma *`.
+  - Severity: CRITICAL. With the sandbox off, the deny rules are the only floor, and the docs state they are not a security boundary.
+  - Detection: parse the file. `enabled` absent or `false` → FAIL; `dma *` absent → FAIL (the CLI reads credentials and runs git over SSH; sandboxed, every tracker command fails).
+  - Auto-fix: `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate settings`.
+  - Manual fix: same command.
+
+- **HC-SEC-003** — On Linux, `bwrap` and `socat` resolve on PATH.
+  - Severity: CRITICAL on Linux when HC-SEC-002 passes with `failIfUnavailable: true` — every Bash call then fails. INFO on macOS (Seatbelt is built in).
+  - Detection: `uname -s`; on `Linux`, `command -v bwrap` and `command -v socat`.
+  - Auto-fix: none — a package install needs the user.
+  - Manual fix: `sudo apt-get install bubblewrap socat` (Debian/Ubuntu) or `sudo dnf install bubblewrap socat` (Fedora), then re-run.
+
+- **HC-SEC-004** — No launch recipe in `${CLAUDE_PROJECT_DIR}/.claude/dma/Justfile` uses `--permission-mode bypassPermissions`.
+  - Severity: CRITICAL. The docs: the mode "offers no protection against prompt injection or unintended actions"; `auto` is its documented replacement and the interactive default since 2.1.283.
+  - Detection: `grep -c 'permission-mode bypassPermissions' ${CLAUDE_PROJECT_DIR}/.claude/dma/Justfile` is `0`.
+  - Auto-fix: `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate launch`.
+  - Manual fix: same command.
+
+## Stage 7 — Worktrees
 
 Persistent per-task worktrees created by `/dma:run → ## Work area` need one invariant: every worktree on disk belongs to an open task. Flags raised inside a worktree go straight to the tracker's Sentinel queue, so no project-local flag state needs sharing across worktrees. The `dma` plugin itself needs no replication either — Claude Code loads it globally, so subagents reach their prompts in every worktree without any per-worktree symlink.
 

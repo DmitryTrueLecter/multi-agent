@@ -24,7 +24,7 @@ session := "claude-" + project
 
 # Start claude in a per-project tmux session, then attach
 claude-start:
-    @tmux has-session -t {{session}} 2>/dev/null || tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" 'claude --agent dma:team-lead --permission-mode bypassPermissions --rc "{{project}}"'
+    @tmux has-session -t {{session}} 2>/dev/null || tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" 'claude --agent dma:team-lead --permission-mode auto --rc "{{project}}"'
     @tmux attach -t {{session}}
 
 # Attach to the existing per-project claude tmux session (does not create one)
@@ -43,7 +43,7 @@ claude-start-detached:
     if tmux has-session -t {{session}} 2>/dev/null; then
         echo "session {{session}} already running"
     else
-        tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" 'claude --agent dma:team-lead --permission-mode bypassPermissions --rc "{{project}}"'
+        tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" 'claude --agent dma:team-lead --permission-mode auto --rc "{{project}}"'
     fi
     for i in $(seq 1 30); do
         url=$(tmux capture-pane -p -S -1000 -t {{session}} | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9_-]+' | tail -1)
@@ -70,8 +70,8 @@ claude-url:
 
 # Launch the sentinel meta-agent in the foreground
 sentinel:
-    claude --agent dma:sentinel --permission-mode bypassPermissions
+    claude --agent dma:sentinel --permission-mode auto
 
 # Launch the analyst in the foreground — describe a feature with the customer
 analyst:
-    claude --agent dma:analyst --permission-mode bypassPermissions
+    claude --agent dma:analyst --permission-mode auto

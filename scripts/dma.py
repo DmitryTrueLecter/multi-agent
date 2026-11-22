@@ -8,12 +8,14 @@
     dma workspace <prepare|remove> ...            worktree + branch    — scripts/workspace.py
     dma pr open ...                               a pull request       — scripts/pr.py
     dma sentinel flag ...                         a prompt defect      — scripts/sentinel.py
+    dma migrate <settings|launch|all> ...         project-local files  — scripts/migrate.py
 """
 
 import sys
 
 import board
 import issue
+import migrate
 import pr
 import sentinel
 import task_branch
@@ -40,6 +42,8 @@ def main(argv):
         return sentinel.main(rest)
     if group == "board":
         return board.main(rest)
+    if group == "migrate":
+        return migrate.main(rest)
     print(__doc__.strip(), file=sys.stderr)
     return 1
 
