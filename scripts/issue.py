@@ -93,11 +93,14 @@ def load_credentials():
         with open(MCP_PATH) as f:
             servers = json.load(f).get("mcpServers", {})
         creds = servers.get("atlassian", {}).get("env", {})
-    url = creds.get("JIRA_URL") or os.environ.get("JIRA_URL")
-    user = creds.get("JIRA_USERNAME") or os.environ.get("JIRA_USERNAME")
-    token = creds.get("JIRA_API_TOKEN") or os.environ.get("JIRA_API_TOKEN")
+    import creds as creds_module
+
+    url = creds_module.resolve(creds, "JIRA_URL", PROJECT_DIR)
+    user = creds_module.resolve(creds, "JIRA_USERNAME", PROJECT_DIR)
+    token = creds_module.resolve(creds, "JIRA_API_TOKEN", PROJECT_DIR)
     if not (url and user and token):
-        die(f"Jira credentials not found: need JIRA_URL, JIRA_USERNAME, JIRA_API_TOKEN in {MCP_PATH} (mcpServers.atlassian.env) or in the environment")
+        die(f"Jira credentials not found: need JIRA_URL, JIRA_USERNAME, JIRA_API_TOKEN in {MCP_PATH} "
+            f"(mcpServers.atlassian.env, literal or ${{VAR}}), in the environment, or in {creds_module.env_file(PROJECT_DIR)}")
     return url.rstrip("/"), user, token
 
 

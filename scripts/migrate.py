@@ -1,7 +1,8 @@
 """dma migrate — bring a project's dma-local files up to the current plugin.
 
     dma migrate settings [--dry-run]   permissions.deny + sandbox in .claude/settings.json
-    dma migrate launch   [--dry-run]   `auto` instead of `bypassPermissions` in .claude/dma/Justfile
+    dma migrate launch   [--dry-run]   current launch recipes in .claude/dma/Justfile (auto mode, env file)
+    dma migrate credentials [--dry-run] secrets out of the MCP config into ~/.config/dma/<project>/.env
     dma migrate rules    [--dry-run]   mechanical ENFORCEMENT greps → check_commands, guidelines → .claude/rules
     dma migrate all      [--dry-run]   every step above, in order
 
@@ -219,6 +220,22 @@ def step_settings(project_dir, dry_run):
         print(f"settings: wrote {local_path}")
 
 
+def template_history():
+    """Every version of the plugin's Justfile template, as installed and as
+    `migrate launch` once patched it: a project copy equal to any of them is
+    unmodified and can take the current template whole."""
+    log = subprocess.run(["git", "-C", PLUGIN_ROOT, "log", "--format=%H", "--", "Justfile"],
+                         capture_output=True, text=True)
+    versions = set()
+    for sha in log.stdout.split():
+        shown = subprocess.run(["git", "-C", PLUGIN_ROOT, "show", f"{sha}:Justfile"],
+                               capture_output=True, text=True)
+        if shown.returncode == 0:
+            versions.add(shown.stdout)
+            versions.add(shown.stdout.replace(LAUNCH_OLD, LAUNCH_NEW))
+    return versions
+
+
 def step_launch(project_dir, dry_run):
     path = os.path.join(project_dir, ".claude", "dma", "Justfile")
     if not os.path.exists(path):
@@ -226,24 +243,104 @@ def step_launch(project_dir, dry_run):
         return
     with open(path) as f:
         text = f.read()
-    count = text.count(LAUNCH_OLD)
-    if not count:
+    with open(os.path.join(PLUGIN_ROOT, "Justfile")) as f:
+        current = f.read()
+    if text == current:
         print("launch: nothing to do")
         return
-    print(f"launch: {count} recipe(s) switch {LAUNCH_OLD} -> {LAUNCH_NEW}")
-    if dry_run:
-        print("launch: dry run, nothing written")
+    if text in template_history():
+        print("launch: the project's Justfile is an unmodified older template; replacing it with the current one")
+        if dry_run:
+            print("launch: dry run, nothing written")
+            return
+        with open(path, "w") as f:
+            f.write(current)
+        print(f"launch: wrote {path}")
         return
-    with open(path, "w") as f:
-        f.write(text.replace(LAUNCH_OLD, LAUNCH_NEW))
-    print(f"launch: wrote {path}")
+    count = text.count(LAUNCH_OLD)
+    if count:
+        print(f"launch: {count} recipe(s) switch {LAUNCH_OLD} -> {LAUNCH_NEW}")
+        if not dry_run:
+            with open(path, "w") as f:
+                f.write(text.replace(LAUNCH_OLD, LAUNCH_NEW))
+            print(f"launch: wrote {path}")
+    print("launch: the project's Justfile is customized; carry over the `load_env` prefix from the "
+          "plugin's Justfile by hand so the launch exports ~/.config/dma/<project>/.env")
+
+
+def step_credentials(project_dir, dry_run):
+    """Secrets out of the MCP config into ~/.config/dma/<project>/.env (0600);
+    `${VAR}` placeholders stay behind for Claude Code and the CLI to expand.
+    The sandbox then hides the variables from sandboxed commands
+    (credentials.envVars, settings.json) and the env file from them
+    (credentials.files, absolute path, settings.local.json)."""
+    import creds as creds_module
+
+    mcp_path = os.path.join(project_dir, ".mcp.json")
+    if not os.path.exists(mcp_path):
+        print("credentials: no MCP config, skipped")
+        return
+    mcp = read_json(mcp_path)
+    env_path = creds_module.env_file(project_dir)
+    moved, changes = {}, []
+    for server in ("atlassian", "linear"):
+        env = ((mcp.get("mcpServers") or {}).get(server) or {}).get("env") or {}
+        for key in creds_module.SECRET_KEYS:
+            value = env.get(key)
+            if value and not creds_module.PLACEHOLDER.match(str(value)):
+                moved[key] = value
+                env[key] = "${" + key + "}"
+                changes.append(f"{server}.env.{key} → ${{{key}}}")
+
+    settings_path = os.path.join(project_dir, ".claude", "settings.json")
+    local_path = os.path.join(project_dir, ".claude", "settings.local.json")
+    settings, local = read_json(settings_path), read_json(local_path)
+    present = set(creds_module.read_env_file(env_path)) | set(moved)
+    env_keys = sorted(k for k in creds_module.SECRET_KEYS if k in present)
+    sandbox_creds = settings.setdefault("sandbox", {}).setdefault("credentials", {})
+    existing_vars = {e.get("name") for e in sandbox_creds.get("envVars") or []}
+    new_vars = [{"name": k, "mode": "deny"} for k in env_keys if k not in existing_vars]
+    if new_vars:
+        sandbox_creds.setdefault("envVars", []).extend(new_vars)
+        changes.append(f"sandbox.credentials.envVars: +{len(new_vars)} (deny for sandboxed commands)")
+    local_creds = local.setdefault("sandbox", {}).setdefault("credentials", {})
+    local_files = {e.get("path") for e in local_creds.get("files") or []}
+    if env_keys and env_path not in local_files:
+        local_creds.setdefault("files", []).append({"path": env_path, "mode": "deny"})
+        changes.append(f"settings.local.json sandbox.credentials.files: +{env_path}")
+
+    if not changes:
+        print("credentials: nothing to do")
+        return
+    for line in changes:
+        print(f"credentials: {line}")
+    if dry_run:
+        print("credentials: dry run, nothing written")
+        return
+    if moved:
+        os.makedirs(os.path.dirname(env_path), mode=0o700, exist_ok=True)
+        existing = creds_module.read_env_file(env_path)
+        existing.update(moved)
+        with open(env_path, "w") as f:
+            for key, value in existing.items():
+                f.write(f"{key}={value}\n")
+        os.chmod(env_path, 0o600)
+        print(f"credentials: wrote {env_path} ({len(moved)} value(s) moved)")
+        write_json(mcp_path, mcp)
+        print(f"credentials: wrote {mcp_path} (placeholders)")
+    if new_vars:
+        write_json(settings_path, settings)
+        print(f"credentials: wrote {settings_path}")
+    if env_keys and env_path not in local_files:
+        write_json(local_path, local)
+        print(f"credentials: wrote {local_path}")
 
 
 def step_rules(project_dir, dry_run):
     migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat())
 
 
-STEPS = {"settings": step_settings, "launch": step_launch, "rules": step_rules}
+STEPS = {"settings": step_settings, "launch": step_launch, "credentials": step_credentials, "rules": step_rules}
 
 
 def main(argv):
@@ -256,7 +353,7 @@ def main(argv):
     if "--project" in rest:
         project_dir = os.path.realpath(rest[rest.index("--project") + 1])
     if step == "all":
-        for name in ("settings", "launch", "rules"):
+        for name in ("settings", "launch", "credentials", "rules"):
             STEPS[name](project_dir, dry_run)
         return 0
     if step not in STEPS:

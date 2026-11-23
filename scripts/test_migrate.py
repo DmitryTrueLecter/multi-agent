@@ -102,7 +102,9 @@ def test_launch_switches_mode_once(tmp_path, capsys):
     assert "bypassPermissions" not in justfile.read_text()
     capsys.readouterr()
     run("launch", project)
-    assert "nothing to do" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "switch" not in out, "the mode is not rewritten twice"
+    assert "customized" in out, "a hand-written Justfile is told to carry over the env prefix itself"
 
 
 def test_launch_without_justfile_is_skipped(tmp_path, capsys):
