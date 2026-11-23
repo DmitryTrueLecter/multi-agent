@@ -318,5 +318,5 @@ def open_tracker(config):
     provider = (config.get("tasks") or {}).get("provider")
     backend = BACKENDS.get(provider)
     if not backend:
-        raise Unsupported(f"provider '{provider}' has no backend — expected one of {', '.join(BACKENDS)}")
+        raise Unsupported(f"NO_BACKEND provider '{provider}' has no backend — expected one of {', '.join(BACKENDS)}")
     return backend(config)

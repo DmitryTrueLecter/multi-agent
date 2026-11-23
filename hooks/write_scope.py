@@ -131,6 +131,8 @@ def decide(path: str):
         return (f"{marker['key']}: {relative} is devops territory (config.yml → devops_paths); "
                 f"dev never edits it. If the change genuinely needs it, hand the task to team-lead.")
     if not allowed and not forbidden:
+        if relative.startswith(".dma/"):
+            return None        # the report body a review role hands to `dma review report`
         return (f"{marker['key']}: the {marker['role']} role reads and reports; it never edits "
                 f"{relative}. Findings go to the report, fixes go to dev.")
     if not matches_any(relative, allowed):

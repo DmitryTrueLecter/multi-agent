@@ -14,8 +14,10 @@ and applies the rule, never a judgement:
     round == stages.review.max_rounds and any BOUNCE → handoff to team-lead (on_hold)
 
 A round is the reports posted since the last bounce the stage issued. Exit codes:
-0 ok · 1 error · 6 REVIEW_INCOMPLETE (a role has not reported this round) ·
-14 the remote does not hold the reviewed tip (from `dma branch verify-remote`).
+The first word of the output names the outcome the caller acts on: `RESOLVED`,
+`REVIEW_INCOMPLETE` (a role has not reported this round, exit 6), `REMOTE_MISSING` /
+`REMOTE_BEHIND` (the remote does not hold the reviewed tip, exit 14, task handed to dev),
+`PR_FAILED`, `NO_BACKEND`. Exit codes are the contract for scripts and tests; prompts key on the word.
 """
 
 import os
@@ -91,6 +93,8 @@ def cmd_report(tracker, config, key, argv):
     round_no = current_round(data["comments"])
     header = f"🤖 review/{role} ({area_of(data)}): verdict={verdict.upper()} round={round_no}"
     tracker.add_comment(key, f"{header}\n\n{body}")
+    if "--body-file" in options:
+        os.remove(options["--body-file"])    # the comment is the record; nothing stays in the worktree
     print(f"REPORTED {key}: role={role} verdict={verdict.upper()} round={round_no}")
 
 
@@ -153,7 +157,7 @@ def approve(tracker, config, key, data, sections):
         issue.die(str(e), 2)
     except vcs_module.VcsError as e:
         tracker.add_comment(key, f"🤖 review ({area}): PR could not be opened, task stays in review.\n\n{e}")
-        issue.die(f"PR failed: {e}")
+        issue.die(f"PR_FAILED {e}")
 
     comment = f"{url}\n\n{sections}\n\nLocal checkout: just task {key}\nApproved tip: {tip}"
     issue.cmd_handoff(tracker, config, key, "awaiting_merge", comment)

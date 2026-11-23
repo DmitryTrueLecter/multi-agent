@@ -138,7 +138,7 @@ def test_bootstrap_reports_a_git_refusal_instead_of_continuing(project):
     subprocess.run(["rm", "-rf", str(project / ".worktrees" / "T-1")], check=True)
     rc, out = dma("bootstrap", project, "T-1")
     assert rc == 1
-    assert "could not create worktree" in out
+    assert "WORKTREE_FAILED" in out
 
 
 def test_bootstrap_uses_the_repo_that_owns_the_workspace(project, tmp_path):

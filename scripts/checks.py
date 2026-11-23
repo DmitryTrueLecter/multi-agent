@@ -78,7 +78,7 @@ def main(argv):
         return 0
     path = task_workspace(key, area, options.get("--workspace"))
     if not os.path.isdir(path):
-        print(f"no worktree at {path}", file=sys.stderr)
+        print(f"NO_WORKTREE {path}", file=sys.stderr)
         return 1
     return 0 if report(run(commands, path)) else CHECKS_FAILED
 

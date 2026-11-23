@@ -95,7 +95,7 @@ def provision(path, root):
 
     for command in worktree_config.get("setup_commands") or []:
         if subprocess.run(command, shell=True, cwd=path).returncode != 0:
-            raise WorktreeError(f"setup command failed in {path}: {command}")
+            raise WorktreeError(f"SETUP_FAILED {command} (in {path})")
         print(f"ran {command}")
 
     open(mark_path(path), "w").close()
@@ -118,7 +118,7 @@ def bootstrap(workspace_path, key):
                              capture_output=True, text=True)
     if created.returncode != 0:
         # Typical cause: that branch is already checked out in another worktree.
-        raise WorktreeError(f"could not create worktree {path}\n{created.stderr.strip()}")
+        raise WorktreeError(f"WORKTREE_FAILED could not create {path}\n{created.stderr.strip()}")
 
     provision(path, root)
     print(path)

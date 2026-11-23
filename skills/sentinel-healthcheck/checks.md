@@ -102,17 +102,17 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
 
 - **HC-CRED-001** — the tracker credentials the CLI needs are readable.
   - Severity: CRITICAL. Every tracker command (`dma issue …`, `dma board …`) reads them and fails without them. The CLI talks to the tracker over HTTP itself — it does not go through MCP — so it reads `.mcp.json` purely as a credentials file, and a fresh edit takes effect on the next command with no restart.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status <statuses.to_do>` exits 0. Exit `1` naming `JIRA_URL` / `LINEAR_API_KEY` means the credentials are missing; exit `2` means `tasks.provider` names a tracker the CLI has no backend for.
+  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status <statuses.to_do>` exits 0. A failure naming `JIRA_URL` / `LINEAR_API_KEY` means the credentials are missing; `NO_BACKEND` means `tasks.provider` names a tracker the CLI has no backend for.
   - Manual fix: for `jira`, `mcpServers.atlassian.env` in `${CLAUDE_PROJECT_DIR}/.mcp.json` needs `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`; for `linear`, `mcpServers.linear.env.LINEAR_API_KEY` (or the `LINEAR_API_KEY` environment variable). The same file still registers the MCP servers the agents use for anything outside the CLI, and *that* part does need a Claude Code restart after an edit.
 
 - **HC-CRED-002** — the VCS credentials the CLI needs are readable.
   - Severity: CRITICAL. Without them `dma board reconcile` cannot see merge decisions and `dma pr open` cannot publish a branch, so approved work sits unreconciled.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` exits 0 (it is safe to run — with nothing in `<statuses.awaiting_merge>` it only reads). Exit `2` means the git remote is on a host with no backend.
+  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` exits 0 (it is safe to run — with nothing in `<statuses.awaiting_merge>` it only reads). `NO_BACKEND` means the git remote is on a host with no backend.
   - Manual fix: Bitbucket needs `BITBUCKET_USERNAME` and `BITBUCKET_APP_PASSWORD` in `mcpServers.atlassian.env`; GitHub needs either the `gh` CLI authenticated on PATH or `GITHUB_TOKEN` in the environment.
 
 - **HC-BOARD-001** — For each value in `tasks.workflow.statuses`: the tracker exposes that status display name.
   - Severity: WARN per missing status.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status "<display name>"` per configured status; exit `1` naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
+  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
   - Manual fix: create the missing status in the tracker, or correct the display name in `config.yml`.
 
 - **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:qa`, `agent:reviewer`, `agent:devops`, `agent:team-lead`, `needs-decision`.

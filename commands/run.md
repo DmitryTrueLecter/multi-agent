@@ -4,7 +4,7 @@ description: "Run agent: /dma:run | /dma:run <ISSUE-KEY> | /dma:run pipeline | /
 
 Launch a subagent to work on a tracker task.
 
-**Setup:** Read `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` to get `tasks.project_key`, `tasks.workflow.statuses` (semantic key → tracker display name), and known areas (scan `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/` subdirectory names). Resolve every `<statuses.X>` reference below through that map. Tracker and VCS operations go through the plugin CLI `${CLAUDE_PLUGIN_ROOT}/bin/dma` (always the full path, it is not on `PATH`). Exit `2` means the project's tracker or VCS host has no backend in the CLI — stop and tell the user; there is no fallback. No direct tracker or VCS MCP calls in this command.
+**Setup:** Read `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` to get `tasks.project_key`, `tasks.workflow.statuses` (semantic key → tracker display name), and known areas (scan `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/` subdirectory names). Resolve every `<statuses.X>` reference below through that map. Tracker and VCS operations go through the plugin CLI `${CLAUDE_PLUGIN_ROOT}/bin/dma` (always the full path, it is not on `PATH`). `NO_BACKEND` in the output means the project's tracker or VCS host has no backend in the CLI — stop and tell the user; there is no fallback. No direct tracker or VCS MCP calls in this command.
 
 **Usage patterns:**
 
@@ -32,14 +32,15 @@ Launch a subagent to work on a tracker task.
 | `team-lead` | `on_hold` | Task (decision needed) |
 | `team-lead` | `code_review` | Epic (final epic close-out) |
 | `sentinel` | `to_do` | Task (prompt-deliverable in area scope) |
-| `reviewer` | `code_review` | Task |
-| `qa` | `qa` | Task |
+| `review` | `code_review` | Task — the review stage (`config.yml → stages.review`): every role of the stage, in parallel |
+| `reviewer` | `code_review` | Task (legacy pipeline: no `stages` in config) |
+| `qa` | `qa` | Task (legacy pipeline) |
 | `dev` | `to_do` | Task |
 | `devops` | `to_do` | Task |
 
-The `agent:` label disambiguates queues that share a status: `code_review` splits into `agent:reviewer` (Task) vs `agent:team-lead` (Epic); `to_do` splits into `agent:team-lead` (coordination), `agent:sentinel` (prompt-deliverable), `agent:dev` (application), and `agent:devops` (infra).
+The `agent:` label disambiguates queues that share a status: `code_review` splits into `agent:review` (Task, the stage), `agent:reviewer` (Task, legacy) and `agent:team-lead` (Epic); `to_do` splits into `agent:team-lead` (coordination), `agent:sentinel` (prompt-deliverable), `agent:dev` (application), and `agent:devops` (infra).
 
-**Claim model.** Pickup = `${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim <KEY>`, which transitions the task to `statuses.in_progress`. That transition is the atomic claim — the tracker rejects the second runner because the workflow disallows `in_progress` → `in_progress`, and the command exits `3` (`CLAIM_FAILED`) without retrying. Every queue JQL filters by pre-claim status (`to_do` / `qa` / `code_review` / `on_hold`), so a claimed task disappears from every queue automatically.
+**Claim model.** Pickup = `${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim <KEY>`, which transitions the task to `statuses.in_progress`. That transition is the atomic claim — the tracker rejects the second runner because the workflow disallows `in_progress` → `in_progress`, and the command prints `CLAIM_FAILED` without retrying. Every queue JQL filters by pre-claim status (`to_do` / `qa` / `code_review` / `on_hold`), so a claimed task disappears from every queue automatically.
 
 ## PR feedback reconciliation (pre-flight, runs first in every mode)
 
@@ -47,7 +48,7 @@ Reviewer-approved tasks sit in `statuses.awaiting_merge` until the user merges o
 
 **When to run.** As the very first step of every `/dma:run` invocation — auto-mode, pipeline mode, all mode, single-issue mode, role-only shortcut. On `/dma:run all`, re-runs before each iteration's task pickup.
 
-Run `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` — one Bash call. It finds the tasks sitting in `<statuses.awaiting_merge>`, matches each to the newest pull request on its branch, and applies the decision (declined → `agent:dev` + `to_do`; merged → `done`, with the stale-tip guard and group close-out). It reads `config.yml` and the credentials itself. Exit `2` means the project's tracker or VCS host has no backend (the message names it) — stop and tell the user; there is no other path, and skipping the pre-flight would leave merged work unreconciled. any other non-zero exit: stop and report the stderr. Single-PR failures are logged and skipped, and the next pre-flight retries them.
+Run `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` — one Bash call. It finds the tasks sitting in `<statuses.awaiting_merge>`, matches each to the newest pull request on its branch, and applies the decision (declined → `agent:dev` + `to_do`; merged → `done`, with the stale-tip guard and group close-out). It reads `config.yml` and the credentials itself. `NO_BACKEND` in the output means the project's tracker or VCS host has no backend (the message names it) — stop and tell the user; there is no other path, and skipping the pre-flight would leave merged work unreconciled. Any other failure: stop and report the stderr. Single-PR failures are logged and skipped, and the next pre-flight retries them.
 
 ## Stuck task pre-flight (runs after PR feedback reconciliation, before queue search)
 
@@ -111,14 +112,14 @@ One argument. The command reads the issue once and takes the rest from it: the `
 
 One call, one outcome: the worktree is created (or reused as it stands — no reinstalling dependencies on a re-claim), the project's `worktree.link_paths` are linked and `worktree.setup_commands` run on a fresh one, the epic branch is synced when the task is fresh and epic-parented, and the task branch is cut or checked out. The last line is `workspace: <abs-path>` — pass it to the agent as `Workspace:`.
 
-Non-zero exit — nothing is ready, so **do not spawn**. Every case below also **records the block on the task**, so the board shows why it stalled instead of leaving it `in_progress` with nobody working on it:
+A failure — nothing is ready, so **do not spawn**. The first word of the output names the case; every case below also **records the block on the task**, so the board shows why it stalled instead of leaving it `in_progress` with nobody working on it:
 
-| Exit | Meaning | What to do |
+| Output | Meaning | What to do |
 |------|---------|-----------|
-| `10` | the epic branch is not on the remote | create it — `${CLAUDE_PLUGIN_ROOT}/bin/dma branch create-epic <EPIC-KEY> --area <area>` — then re-run the prepare. If it cannot be created, park the task: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "Epic branch missing on remote. Expected: <vcs.branch_prefix><EPIC-KEY>. <output>"` |
-| `11` | `ARCH-EPIC-SYNC` conflict; the merge is aborted, nothing was pushed | the epic branch and `<dev_branch>` have diverged and resolving it is not this task's job: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "ARCH-EPIC-SYNC drift detected. <output>"`, then schedule a merge-resolution task |
-| `13` | the task branch or its base is missing on the remote | `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "ref absent in workspace: <output>"` — the same route the agents used to take, because the cause may be a missing base branch rather than a dev who forgot to push |
-| `1` | git refused, or a `setup_commands` step failed | the output names it. A setup failure leaves the worktree unprovisioned and the next prepare finishes it, so fix the cause (network, missing binary) and re-run; a git refusal usually means the branch is checked out in another worktree and the user closes it |
+| `EPIC_MISSING` | the epic branch is not on the remote | create it — `${CLAUDE_PLUGIN_ROOT}/bin/dma branch create-epic <EPIC-KEY> --area <area>` — then re-run the prepare. If it cannot be created, park the task: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "Epic branch missing on remote. Expected: <vcs.branch_prefix><EPIC-KEY>. <output>"` |
+| `SYNC_CONFLICT` | `ARCH-EPIC-SYNC` conflict; the merge is aborted, nothing was pushed | the epic branch and `<dev_branch>` have diverged and resolving it is not this task's job: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "ARCH-EPIC-SYNC drift detected. <output>"`, then schedule a merge-resolution task |
+| `REF_ABSENT` | the task branch or its base is missing on the remote | `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "ref absent in workspace: <output>"` — the same route the agents used to take, because the cause may be a missing base branch rather than a dev who forgot to push |
+| `WORKTREE_FAILED`, `SETUP_FAILED` | git refused, or a `setup_commands` step failed | the output names it. A setup failure leaves the worktree unprovisioned and the next prepare finishes it, so fix the cause (network, missing binary) and re-run; a git refusal usually means the branch is checked out in another worktree and the user closes it |
 
 ### Multi-repo team-lead epic close-out
 
@@ -139,7 +140,7 @@ When step 7 prepares a `team-lead` epic close-out spawn, the worktree is created
    ```
    ${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim --any
    ```
-   The command walks the queues in the priority order of the **Role → queue mapping** table, skips tasks whose blockers are not all `done`, claims the first it can, and prints `role:`, `area:` and the full issue. Exit `4` means nothing is claimable — it prints why (empty queues, or which tasks were skipped as blocked, or that another runner won every race). Report that and stop.
+   The command walks the queues in the priority order of the **Role → queue mapping** table, skips tasks whose blockers are not all `done`, claims the first it can, and prints `role:`, `area:` and the full issue. `QUEUE_EMPTY` or `BOARD_CONTENDED` means nothing is claimable — the output says why (empty queues, which tasks were skipped as blocked, or that another runner won every race). Report that and stop.
 2. Continue from step 7 of "Steps" below with the `role`, `area` and key the command printed.
 
 ## Pipeline mode (`/dma:run pipeline [ISSUE-KEY]`)
@@ -156,9 +157,9 @@ Run a single task through the **full lifecycle** until `done` (or until it gets 
 
 2. **Execute stages sequentially:**
    - If task is in `to_do` with `agent:team-lead`: run `team-lead` (single step) — coordination task, no pipeline beyond it.
-   - If task is in `to_do` with `agent:dev`: run `dev` → then `qa` → then `reviewer`.
-   - If task is in `qa`: run `qa` → then `reviewer`.
-   - If task is in `code_review`: run `reviewer`.
+   - If task is in `to_do` with `agent:dev`: run `dev`, then the review stage when `config.yml` declares `stages.review` (dev's handoff lands it in `code_review` + `agent:review`), else `qa` → `reviewer`.
+   - If task is in `qa`: run `qa` → then `reviewer` (legacy).
+   - If task is in `code_review` with `agent:review`: run the review stage (step 9, "review stage"); with `agent:reviewer`: run `reviewer` (legacy).
    - If task is in `on_hold`: run `team-lead`, then restart from whatever status it lands in.
 
 3. **Between stages**, re-read the issue to check its current status:
@@ -213,11 +214,12 @@ Subagents launched by `/dma:run` always run in **background mode** (see step 8 i
    - If issue keys given: use `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <KEY>` on each — determine role from `agent:` label and area from `area:` label.
      - `agent:dev` → role is `dev`.
      - `agent:qa` → role is `qa`.
-     - `agent:reviewer` → role is `reviewer`.
+     - `agent:reviewer` → role is `reviewer` (legacy pipeline).
+     - `agent:review` → the review stage: every role in `config.yml → stages.review.roles` (default `spec_tests`, `code`).
      - `agent:team-lead` → role is `team-lead`.
      - `agent:sentinel` → role is `sentinel`.
      - `agent:devops` → role is `devops`.
-   - If role-only (`dev`, `qa`, `reviewer`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>`): `${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim --role <role>`. It resolves the queue from the **Role → queue mapping** table, skips blocked tasks and claims the first available one — steps 5 and 6 below are already done; continue from step 7.
+   - If role-only (`dev`, `review`, `qa`, `reviewer`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>`): `${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim --role <role>`. It resolves the queue from the **Role → queue mapping** table, skips blocked tasks and claims the first available one — steps 5 and 6 below are already done; continue from step 7.
    - Take the **first** result only (unless multiple keys given).
 
 3. If no tasks found, report why and stop.
@@ -226,7 +228,7 @@ Subagents launched by `/dma:run` always run in **background mode** (see step 8 i
 
 5. Verify blocked-by issues are all `done` — the `blocked by:` line of the `issue read` output lists each blocker with its status. If any is unfinished, report and stop. (Queue addressing in step 2 has already applied this filter.)
 
-6. **Claim the task**: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim <KEY>` (for every role). On exit `3` (another runner claimed it first), drop this task and pick the next one. If the queue is now empty, report "board contended, nothing else to take" and stop. On success, the command prints the full task data — no separate read needed.
+6. **Claim the task**: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue claim <KEY>` (for every role). On `CLAIM_FAILED` (another runner claimed it first), drop this task and pick the next one. If the queue is now empty, report "board contended, nothing else to take" and stop. On success, the command prints the full task data — no separate read needed.
 
 7. **Prepare the work area** (dev / qa / reviewer / devops / sentinel Mode: task / team-lead epic close-out).
    ```
@@ -248,6 +250,15 @@ Subagents launched by `/dma:run` always run in **background mode** (see step 8 i
         run_in_background=true,
       )
       ```
+    - **review stage** (`agent:review`): one `Agent` call per role in `config.yml → stages.review.roles`, all in the same response so they run in parallel on the same worktree and SHA; capture every `agentId`:
+      ```
+      Agent(
+        subagent_type="dma:<role>",
+        prompt="Project: ${CLAUDE_PROJECT_DIR}. Area: <area>. Workspace: <abs-workspace-path>. Issue: <ISSUE-KEY>.",
+        run_in_background=true,
+      )
+      ```
+      The roles read and report (`dma review report`); none of them changes status, labels or opens a PR — step 10 does, through `dma review resolve`.
     - `team-lead` on Task in `to_do` (coordination):
       ```
       Agent(subagent_type="dma:team-lead", prompt="Coordination task: <ISSUE-KEY>.", run_in_background=true)
@@ -283,7 +294,15 @@ Subagents launched by `/dma:run` always run in **background mode** (see step 8 i
       ```
       Note: no `Area:` parameter — devops is project-scoped. Workspace resolves from `config.yml.workspace` (no area override).
 
-10. **End your turn after the spawn** — do **not** poll, do **not** sleep. The harness will notify you automatically when the background subagent completes. When the notification arrives, classify the final result before reporting:
+10. **End your turn after the spawn** — do **not** poll, do **not** sleep. The harness will notify you automatically when the background subagent completes.
+
+    **Review stage:** wait until every role's notification has arrived (one task, several subagents). If any role ended by external termination (see below), stop the loop and run nothing: the task stays `in_progress` + `agent:review` for the stuck-task pre-flight. Otherwise run, once:
+    ```
+    ${CLAUDE_PLUGIN_ROOT}/bin/dma review resolve <ISSUE-KEY>
+    ```
+    It applies the rule and reports what it did: `RESOLVED … → awaiting_merge` (PR opened), `… → dev` (one bounce with every role's section), `… → team-lead` (max rounds reached). `REVIEW_INCOMPLETE` means a role never reported — treat it as an external termination. `REMOTE_MISSING` or `REMOTE_BEHIND` means the remote does not hold the reviewed tip; the command already handed the task to dev. Report the `RESOLVED` line and continue per the active mode.
+
+    For every other spawn, classify the final result before reporting:
 
     - **Clean completion** — final result describes a handoff, a stop reason, or a normal terminal state. Report `✓ <ISSUE-KEY> done — <one-sentence summary>` or `✗ <ISSUE-KEY> blocked — <reason>` and continue per the active mode (next stage in pipeline mode, next task in all mode, or stop in single-step modes).
     - **External termination** — final result matches one of: `session limit`, `usage limit`, `rate limit`, `killed`, `aborted`, `OOM`, or other phrasing indicating the subagent did not exit on its own decision. Report `⏸ <ISSUE-KEY> interrupted (external — <quote the trigger phrase>)` and **stop the loop** — do not advance the pipeline, do not pick the next task in all-mode. Make no tracker changes: the task stays in `<statuses.in_progress>` with `agent:<role>` and will be surfaced by the stuck-task pre-flight on the next `/dma:run` invocation.

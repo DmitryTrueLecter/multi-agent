@@ -224,7 +224,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    ```
    ${CLAUDE_PLUGIN_ROOT}/bin/dma branch verify-remote <ISSUE-KEY>
    ```
-   `MATCH` — the remote holds exactly what you reviewed; continue. Exit `14` — it does not (`REMOTE_MISSING`, or `REMOTE_BEHIND` with both SHAs), so the state you reviewed is not the state that would merge: do **not** open a PR, run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> dev "<the command's output>"`, which returns the Task to `to_do` + `agent:dev`. The `LOCAL` line is the reviewed tip — the SHA step 7c records as the approved tip.
+   `MATCH` — the remote holds exactly what you reviewed; continue. `REMOTE_MISSING`, or `REMOTE_BEHIND` with both SHAs — it does not, so the state you reviewed is not the state that would merge: do **not** open a PR, run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> dev "<the command's output>"`, which returns the Task to `to_do` + `agent:dev`. The `LOCAL` line is the reviewed tip — the SHA step 7c records as the approved tip.
 
    **Step 7b — Open a PR.**
 

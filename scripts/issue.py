@@ -58,6 +58,7 @@ QUEUES = [
     ("team-lead", "to_do",       "task"),
     ("sentinel",  "to_do",       "task"),
     ("team-lead", "code_review", "group"),
+    ("review",    "code_review", "task"),   # the parallel review stage (stages.review)
     ("reviewer",  "code_review", "task"),
     ("reviewer",  "to_do",       "task"),
     ("qa",        "qa",          "task"),
@@ -70,7 +71,7 @@ BLOCKED_BY = "is blocked by"
 # Where a new issue starts when the caller does not say: the queue that role picks
 # from, per commands/run.md "Role → queue mapping". `on_hold` and `code_review` are
 # transition targets for team-lead, not create targets — ask for them with --state.
-ROLE_START = {"qa": "qa", "reviewer": "code_review", "team-lead": "to_do",
+ROLE_START = {"qa": "qa", "reviewer": "code_review", "review": "code_review", "team-lead": "to_do",
               "dev": "to_do", "devops": "to_do", "sentinel": "to_do"}
 
 
@@ -261,9 +262,9 @@ def cmd_claim_from_queue(tracker, config, role_filter):
     for line in blocked:
         print(f"skipped: {line}")
     if contended:
-        print(f"board contended, nothing else to take (lost the race on {', '.join(contended)})")
+        print(f"BOARD_CONTENDED nothing else to take (lost the race on {', '.join(contended)})")
     else:
-        print(f"nothing to claim in {role_filter or 'any'} queue" + (f" for area {area}" if area else ""))
+        print(f"QUEUE_EMPTY nothing to claim in {role_filter or 'any'} queue" + (f" for area {area}" if area else ""))
     sys.exit(4)
 
 

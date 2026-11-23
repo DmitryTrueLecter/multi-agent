@@ -80,6 +80,8 @@ case("devops edits application code", {**DEV, "role": "devops"}, "apps/api/route
 case("qa never writes", {**DEV, "role": "qa"}, "apps/api/router.py", DENY)
 case("reviewer never writes", {**DEV, "role": "reviewer"}, "apps/api/tests/test_x.py", DENY)
 case("review stage never writes", {**DEV, "role": "review"}, "apps/api/router.py", DENY)
+case("review stage writes its report body under .dma/", {**DEV, "role": "review"}, ".dma/T-1-code.md", NONE)
+case("dev does not get the .dma/ exception", DEV, ".dma/notes.md", DENY)
 case("team-lead has no fence", {**DEV, "role": "team-lead"}, "anything.md", NONE)
 case("marker without role", {**DEV, "role": None}, "apps/web/page.tsx", NONE)
 case("worktree without marker", None, "apps/web/page.tsx", NONE)

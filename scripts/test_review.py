@@ -145,6 +145,7 @@ def test_report_posts_a_machine_readable_header_and_nothing_else(dma, project, j
     assert jira.comments_of("T-1")[-1].startswith("🤖 review/spec_tests (backend): verdict=PASS round=1\n\n## Coverage")
     assert jira.status_of("T-1") == "In Progress"
     assert jira.labels_of("T-1") == ["area:backend", "agent:review"]
+    assert not (project / ".dma-spec_tests.md").exists(), "the body file is consumed"
 
 
 def test_report_refuses_an_unknown_role_and_an_empty_body(dma, project, jira):

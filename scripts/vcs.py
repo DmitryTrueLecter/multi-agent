@@ -273,5 +273,5 @@ def open_vcs(repo_path, mcp_path, remote="origin"):
         if backend.host in remote_url:
             return backend(remote_url, mcp_path) if backend is Bitbucket \
                 else backend(remote_url, mcp_path, repo_path)
-    raise Unsupported(f"remote '{remote_url}' is on no host this CLI knows "
+    raise Unsupported(f"NO_BACKEND remote '{remote_url}' is on no host this CLI knows "
                       f"({', '.join(b.host for b in BACKENDS)})")
