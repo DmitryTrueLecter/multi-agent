@@ -103,6 +103,20 @@ def test_second_run_adds_nothing_and_keeps_a_pruned_rules_file(tmp_path):
     assert rules_path.read_text().endswith("pruned\n")
 
 
+def test_an_unquoted_guideline_with_a_colon_is_copied_as_the_sentence(tmp_path):
+    """YAML reads `- Follow router patterns: prefix, tags` as a mapping; the
+    first live pass copied it into the rules file as a Python dict literal."""
+    project = make_project(tmp_path)
+    area_yml = project / ".claude" / "dma" / "areas" / "backend" / "area.yml"
+    area_yml.write_text(area_yml.read_text().replace(
+        "  - Keep handlers thin.   # trailing comment\n",
+        "  - Keep handlers thin.\n  - Follow router patterns: prefix, tags, dependency injection.\n"))
+    assert run(project) == 0
+    rules = (project / ".claude" / "rules" / "backend.md").read_text()
+    assert "- Follow router patterns: prefix, tags, dependency injection." in rules
+    assert "{" not in rules
+
+
 def test_area_option_scopes_the_step_to_that_area(tmp_path, capsys):
     """The judgment pass runs one area at a time; a verbatim rules file written
     for an area whose pass has not come would sit in every agent's context."""

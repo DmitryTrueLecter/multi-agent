@@ -107,15 +107,24 @@ def passes_now(command, project_dir):
     return proc.returncode == 0, first
 
 
+def guideline_text(entry):
+    """An unquoted entry such as `Follow router patterns: prefix, tags` parses
+    as a one-key mapping; the author meant the sentence, so it is restored."""
+    if isinstance(entry, dict) and len(entry) == 1:
+        key, value = next(iter(entry.items()))
+        return f"{key}: {value}" if value is not None else str(key)
+    return str(entry)
+
+
 def rules_markdown(area_name, area, dev, date):
     lines = ["---", "paths:"]
     for glob_ in area.get("paths") or []:
         lines.append(f'  - "{glob_}"')
     lines += ["---", "", RULES_HEADER.format(area=area_name, date=date).rstrip(), ""]
     if area.get("guidelines"):
-        lines += ["## Guidelines", ""] + [f"- {g}" for g in area["guidelines"]] + [""]
+        lines += ["## Guidelines", ""] + [f"- {guideline_text(g)}" for g in area["guidelines"]] + [""]
     if dev.get("guidelines"):
-        lines += ["## Dev guidelines", ""] + [f"- {g}" for g in dev["guidelines"]] + [""]
+        lines += ["## Dev guidelines", ""] + [f"- {guideline_text(g)}" for g in dev["guidelines"]] + [""]
     return "\n".join(lines).rstrip() + "\n"
 
 
