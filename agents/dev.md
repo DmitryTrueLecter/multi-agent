@@ -177,14 +177,14 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 
    Look at what is already there — on a re-run after a rejection the previous attempt is in the branch:
    ```
-   ( cd <abs-workspace-path> && git log --oneline <workspace.remote>/<base>..HEAD )
+   git -C <abs-workspace-path> log --oneline <workspace.remote>/<base>..HEAD
    ```
    Commits listed → this is a re-run; the rejection feedback from step 1 says what to add on top of them, not what to rewrite. Nothing listed → fresh start.
 3. Do the work described in the issue. All edits and tool calls operate on paths relative to `<abs-workspace-path>`.
-4. Run tests using the `test_command` from `area.yml` (executed from `<abs-workspace-path>`). The pass bar is **diff-relative**, not absolute:
+4. Run the tests: `dma test <ISSUE-KEY>` (the area's `test_command`, run in your worktree outside the sandbox; the suite's database is unreachable from inside it). The pass bar is **diff-relative**, not absolute:
 
    - Suite green → proceed to step 5.
-   - Suite red on HEAD → re-run `test_command` on the base resolved in step 1 (checkout the base, run, return to your task branch). Compare the failure sets:
+   - Suite red on HEAD → re-run on the base resolved in step 1 (`git -C <abs-workspace-path> checkout <base>`, `dma test <ISSUE-KEY>`, `git -C <abs-workspace-path> checkout <vcs.branch_prefix><ISSUE-KEY>`). Compare the failure sets:
      - **Failure on HEAD but not on base** — your diff caused it. Fix and re-run, regardless of which file the test lives in.
      - **Failure on both HEAD and base** — pre-existing rot. Stop, escalate via step 7 with the failing test IDs and the base SHA. Do not modify those tests yourself.
    - Whenever you state a test outcome — in a comment, a handoff, or the rot escalation above — paste the runner's verbatim summary line (e.g. `Tests: 997 passed, 1 skipped, 0 failed`), not a paraphrased count. A pre-existing-rot escalation also pastes the raw failing-test list and the base SHA from both runs.
@@ -211,4 +211,4 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    - Do NOT move to QA.
    - Run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead <comment>` — the comment must clearly describe what's missing and what decision is needed. It sets labels `agent:team-lead` + `needs-decision` and transitions to `On Hold`.
    - This applies when Requirements quote a function/class shape that violates `DEV-*` rules (e.g., signature with >4 domain params and no value-type grouping, or a boolean flag argument). Do not silently implement the violating shape; escalate so team-lead either rewrites the Requirements or re-routes to architect.
-8. **If work is complete with no gaps:** the progress comment from step 6 carries the `## Self-review` block — then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> qa`, which sets label `agent:qa` and transitions to `QA`. A handoff without the block in the preceding comment is a process defect QA bounces.
+8. **If work is complete with no gaps:** the progress comment from step 6 carries the `## Self-review` block — then `dma issue handoff <ISSUE-KEY>` with no target: the CLI picks the next stage from `config.yml` (`review` when `stages.review` is declared, `qa` otherwise). A handoff without the block in the preceding comment is a process defect the review bounces.

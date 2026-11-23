@@ -43,11 +43,9 @@ Write only files matching `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/**` fo
    ```
    Call:
    ```
-   ${CLAUDE_PLUGIN_ROOT}/bin/dma pr open <vcs.branch_prefix><ISSUE-KEY> <destination> "<ISSUE-KEY> <Task summary>" \
-       --workspace <abs-workspace-path> --body - <<'PR_BODY'
-   <the body built above>
-   PR_BODY
+   dma pr open <vcs.branch_prefix><ISSUE-KEY> <destination> "<ISSUE-KEY> <Task summary>" --workspace <abs-workspace-path> --body @<abs-workspace-path>/.dma/<ISSUE-KEY>-pr.md
    ```
+   Write the body to that file with the `Write` tool first; one simple command, no heredoc.
    Capture the PR URL. On error: stop, `${CLAUDE_PLUGIN_ROOT}/bin/dma issue comment <ISSUE-KEY> <error>`, leave the task at `in_progress`.
 9. Hand off:
    - **Clean landing:** `git rev-parse HEAD` for the tip SHA, then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> awaiting_merge <summary>` (removes `agent:sentinel`, transitions, posts with the `🤖 sentinel:` prefix). The summary carries, in this order: the PR URL; a one-paragraph TL;DR; `Local checkout: just task <ISSUE-KEY>`; `Approved tip: <sha>` on its own line — full 40-char SHA, no backticks (`dma board reconcile` matches it).

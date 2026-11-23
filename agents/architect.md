@@ -143,10 +143,9 @@ Additionally flag when:
 
 Invocation:
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/dma sentinel flag <TYPE> "<one-line problem>" \
-    --where <file:section> --reporter <your role> \
-    [--originating <ISSUE-KEY>] [--details - <<'DETAILS' … DETAILS]
+dma sentinel flag <TYPE> "<one-line problem>" --where <file:section> --reporter <your role> [--originating <ISSUE-KEY>] [--details @<path to a details file you wrote with the Write tool>]
 ```
+One simple command, no heredoc: a multi-line `dma` call runs inside the sandbox, where the tracker credentials are unreadable.
 
 Creates a Task issue in the tracker's Sentinel queue. Async — your consultation response is unaffected. Technical questions are answered through your normal output format, not via sentinel. An unclear *requirement* is not a sentinel matter — ask the user.
 

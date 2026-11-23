@@ -15,18 +15,16 @@ Read task provider settings from `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` 
 ### Creating issues
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/dma issue create <task|group> "<summary>" \
-    --labels <area-label>,<agent-label> [--parent <EPIC-KEY>] [--blocks <KEY1>,<KEY2>] \
-    --description - <<'DESC'
-<Markdown with Purpose, Requirements, References sections>
-DESC
+dma issue create <task|group> "<summary>" --labels <area-label>,<agent-label> [--parent <EPIC-KEY>] [--blocks <KEY1>,<KEY2>] --description @<file>
 ```
+
+Write the description (Markdown with Purpose, Requirements, References sections) to a file under `${CLAUDE_PROJECT_DIR}/.dma/` with the `Write` tool first, then one simple command: a heredoc makes the call multi-line, and a multi-line `dma` call runs inside the sandbox, where the tracker credentials are unreadable.
 
 - `<summary>`: specific task name
 - `--labels`: e.g. `area:ai,agent:dev` — both are required on every task, see below
 - `--parent`: (task only) the group this task belongs to
 - `--blocks`: (optional) issues this one blocks
-- `--description -`: the body on stdin, so Markdown with tables and pipes survives
+- `--description @<file>`: the body from a file, so Markdown with tables and pipes survives
 - `--state <key>`: (optional) overrides where the issue starts; by default the
   `agent:<role>` label decides (`agent:qa` → the qa queue) and anything else starts in `to_do`
 
@@ -93,7 +91,7 @@ Pass `--parent <EPIC-KEY>` when creating Tasks — the command links the Task to
 
 1. Read the spec: the analyst's feature document when the user gives its path, otherwise the text the user provided. Read the relevant architecture docs.
 2. Read `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` for conventions and `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/` for area boundaries.
-3. Create an Epic in the issue tracker with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create group "<summary>" --description -`. An analyst document goes in verbatim — its sections are the customer's words and the closed schema downstream roles read (`## Goal`, `## Current state`, `## How it works`, `## Business rules`, `## Boundaries`, `## Acceptance criteria`, `## Decisions`). `## Current state` is the base the customer confirmed the feature is built on; a Task whose Requirements assume a different present behaviour is wrong, not the document. Raw user text you copy and expand yourself. Either way the Epic description becomes the canonical spec.
+3. Create an Epic in the issue tracker with `dma issue create group "<summary>" --description @<file>`. An analyst document goes in verbatim — its sections are the customer's words and the closed schema downstream roles read (`## Goal`, `## Current state`, `## How it works`, `## Business rules`, `## Boundaries`, `## Acceptance criteria`, `## Decisions`). `## Current state` is the base the customer confirmed the feature is built on; a Task whose Requirements assume a different present behaviour is wrong, not the document. Raw user text you copy and expand yourself. Either way the Epic description becomes the canonical spec.
 4. **Create the epic branch** `<vcs.branch_prefix><EPIC-KEY>` in each affected area's workspace, then **verify it landed on the remote before decomposing**. The verify step exists because the push can silently fail (auth, network, hook, protected-branch rule) and the failure surfaces only later as `🤖 dev (<area>): handoff → team-lead (epic branch missing on remote)` from every child task — a bounce per child Epic-wide. Catch it once, here.
 
    Resolve each affected area's workspace per the rule in the role docs (`area.yml.workspace` → `config.yml.workspace` → built-in defaults: `path=.`, `remote=origin`, `dev_branch=vcs.dev_branch`). Take the set of distinct `workspace.path` values. For each, use a **subshell** so cwd does not leak:
@@ -117,15 +115,14 @@ Pass `--parent <EPIC-KEY>` when creating Tasks — the command links the Task to
 5. **Verify the base is green per affected workspace, before decomposing.** Test rot on the base masquerades as task failures once decomposition lands — every child task that touches a rotted file pays the cost (dev hits red tests, escalates via `dev.md` step 4, triage task is filed, original task re-queues). Catch the rot once, here. For each `workspace.path` from step 4, in a subshell:
 
    ```
-   ( cd <workspace.path> && \
-     git checkout <workspace.dev_branch> && \
-     <test_command from areas/<area>/area.yml> )
+   git -C <workspace.path> checkout <workspace.dev_branch>
+   <test_command from areas/<area>/area.yml, run with the workspace path as its cwd argument or through `dma test` once a task worktree exists>
    ```
 
    - **All green** → proceed to step 6.
    - **Failures exist** → classify each failing test (or group sharing a failure mode) into **fix** / **delete** / **temporarily disable** per the criteria in `dma:team-lead-on-hold` step 4 (the test-rot bullet). File triage tasks against this Epic before any application Task — label `area:<area> agent:dev`, link each as `Blocks` for any application Task whose Requirements touch the rotted file's symbols. Triage tasks land first; application Tasks land after. Do not decompose application work over rotted tests.
 6. **Consult the architect where `## Always delegate to architect` requires it, and pass the document's requirements as `Constraints:`.** Read the verdicts before drafting Tasks. A *holds, with cost* or *does not hold* verdict on a requirement from the analyst's document, or a blocking question only the customer can answer, is a requirements objection — follow `agents/team-lead.md → ## Requirements objection`: write the review block, draft no Task that depends on the contested requirement, continue with the rest, and tell the user the decomposition is partial until the analyst resolves it. `## Test contract` sections come from the same consultations and go into the affected Tasks in step 7.
-7. Create Task issues with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "<summary>" --parent <EPIC-KEY> --labels area:<area>,agent:dev --description -`. The `parent:<EPIC-KEY>` argument is what dev/qa/reviewer use to derive the epic branch. Each Task is scoped to **one area** (and therefore one workspace). Pass `blocks:<KEY>` for any dependency links. Every Task's `## Requirements` traces to a sentence in the Epic description; a requirement that appears in no Task is an omission to fix, and a Task requirement that appears nowhere in the Epic is an invention to remove.
+7. Create Task issues with `dma issue create task "<summary>" --parent <EPIC-KEY> --labels area:<area>,agent:dev --description @<file>`. The `parent:<EPIC-KEY>` argument is what dev/qa/reviewer use to derive the epic branch. Each Task is scoped to **one area** (and therefore one workspace). Pass `blocks:<KEY>` for any dependency links. Every Task's `## Requirements` traces to a sentence in the Epic description; a requirement that appears in no Task is an omission to fix, and a Task requirement that appears nowhere in the Epic is an invention to remove.
 8. Present the decomposition to user for approval.
 9. User launches agents via `/dma:run`. You report progress. When a paused objection resolves, re-read the document, mirror any `Changed after engineering review` edits into the Epic description, and decompose the remaining requirements from step 6.
 

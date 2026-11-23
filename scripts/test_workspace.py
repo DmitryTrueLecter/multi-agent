@@ -181,6 +181,16 @@ def test_prepare_leaves_the_task_marker_the_write_fence_reads(project):
     assert not (worktree / "dma-task.json").exists(), "nothing stray in the tree"
 
 
+def test_prepare_keeps_report_bodies_out_of_git(project):
+    rc, out = dma("prepare", "T-1", "--workspace", project, "--create")
+    assert rc == 0, out
+    worktree = project / ".worktrees" / "T-1"
+    (worktree / ".dma").mkdir()
+    (worktree / ".dma" / "T-1-code.md").write_text("report")
+    status = git(worktree, "status", "--porcelain", "--untracked-files=all")
+    assert ".dma/" not in status, status
+
+
 # ------------------------------------------------------------------ remove
 
 def test_remove_gives_the_work_area_back(project):

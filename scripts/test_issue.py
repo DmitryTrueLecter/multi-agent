@@ -190,6 +190,20 @@ def test_handoff_body_from_stdin(dma, jira):
     assert jira.comments_of("T-1")[-1].endswith("line1\nline2")
 
 
+def test_comment_and_handoff_bodies_can_come_from_a_file(dma, jira, project):
+    """A heredoc makes the command multi-line, and a multi-line `dma` call is not
+    the simple command the sandbox exclusion matches: bodies come from a file."""
+    body = project / ".dma" / "T-1-handoff.md"
+    body.parent.mkdir()
+    body.write_text("line1\n\n| a | b |\n|---|---|\n")
+    result = dma("comment", "T-1", f"@{body}")
+    assert result.returncode == 0, result.stderr
+    assert jira.comments_of("T-1")[-1].endswith("| a | b |\n|---|---|")
+    result = dma("handoff", "T-1", "team-lead", f"@{body}")
+    assert result.returncode == 0, result.stderr
+    assert jira.comments_of("T-1")[-1].endswith("|---|---|")
+
+
 def test_handoff_to_an_unknown_target_changes_nothing(dma, jira):
     result = dma("handoff", "T-1", "nowhere", "x")
     assert result.returncode == 1

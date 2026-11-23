@@ -93,12 +93,26 @@ def provision(path, root):
             subprocess.run(["ln", "-snf", source, target], check=True)
             print(f"linked {entry}")
 
+    exclude_report_dir(root)
+
     for command in worktree_config.get("setup_commands") or []:
         if subprocess.run(command, shell=True, cwd=path).returncode != 0:
             raise WorktreeError(f"SETUP_FAILED {command} (in {path})")
         print(f"ran {command}")
 
     open(mark_path(path), "w").close()
+
+
+def exclude_report_dir(root):
+    """Review roles and dev write their report bodies under `.dma/` in the
+    worktree; `.git/info/exclude` keeps them out of every `git add` without a
+    change to the project's tracked .gitignore."""
+    exclude = os.path.join(root, ".git", "info", "exclude")
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    existing = open(exclude).read() if os.path.exists(exclude) else ""
+    if ".dma/" not in existing.split():
+        with open(exclude, "a") as f:
+            f.write(("" if existing.endswith("\n") or not existing else "\n") + ".dma/\n")
 
 
 def bootstrap(workspace_path, key):

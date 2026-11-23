@@ -239,13 +239,11 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    ```
 
    ```
-   ${CLAUDE_PLUGIN_ROOT}/bin/dma pr open <vcs.branch_prefix><ISSUE-KEY> <destination_branch> "<ISSUE-KEY> <Task summary>" \
-       --workspace <abs-workspace-path> --body - <<'PR_BODY'
-   <the description built above>
-   PR_BODY
+   dma pr open <vcs.branch_prefix><ISSUE-KEY> <destination_branch> "<ISSUE-KEY> <Task summary>" --workspace <abs-workspace-path> --body @<abs-workspace-path>/.dma/<ISSUE-KEY>-pr.md
    ```
+   Write the description to that file with the `Write` tool first; one simple command, no heredoc.
 
-   The body goes on stdin: a review summary carries tables and pipes, which the shell would tokenize if passed inline.
+   The body goes through the file: a review summary carries tables and pipes, which the shell would tokenize if passed inline.
 
    **FORBIDDEN under any circumstance**:
    - `git checkout <destination>` for any destination (epic-branch or `<workspace.dev_branch>`)

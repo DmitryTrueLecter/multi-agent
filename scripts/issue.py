@@ -191,8 +191,14 @@ def transition_id(config, status_key):
 
 
 def read_body(arg):
+    """`-` reads stdin; `@<path>` reads a file the agent wrote with its Write tool
+    (a heredoc makes the command multi-line, and a multi-line `dma` call is not
+    the simple command the sandbox exclusion matches); anything else is the text."""
     if arg == "-":
         return sys.stdin.read().rstrip("\n")
+    if arg.startswith("@") and len(arg) > 1:
+        with open(arg[1:]) as f:
+            return f.read().rstrip("\n")
     return arg
 
 
@@ -441,7 +447,7 @@ def main(argv):
             cmd_label(tracker, config, key, rest)
         elif command == "comment":
             if len(rest) != 1:
-                die("usage: dma issue comment <KEY> <body | ->")
+                die("usage: dma issue comment <KEY> <body | - | @file>")
             cmd_comment(tracker, config, key, rest[0])
         elif command == "handoff":
             # handoff <KEY>                → default target, default body
@@ -457,7 +463,7 @@ def main(argv):
             elif len(rest) == 2:
                 to_role, body = rest
             elif len(rest) > 2:
-                die("usage: dma issue handoff <KEY> [to-role] [body | -]")
+                die("usage: dma issue handoff <KEY> [to-role] [body | - | @file]")
             cmd_handoff(tracker, config, key, to_role, body)
         else:
             die(__doc__.strip())

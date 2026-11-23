@@ -39,7 +39,10 @@ def test_settings_creates_deny_and_sandbox(tmp_path):
     settings = json.loads((project / ".claude" / "settings.json").read_text())
     assert "Read(./.mcp.json)" in settings["permissions"]["deny"]
     assert settings["sandbox"]["enabled"] is True
+    assert settings["sandbox"]["allowUnsandboxedCommands"] is False
     assert "dma *" in settings["sandbox"]["excludedCommands"]
+    assert "git -C * push *" in settings["sandbox"]["excludedCommands"]
+    assert settings["sandbox"]["network"]["allowLocalBinding"] is True
     domains = settings["sandbox"]["network"]["allowedDomains"]
     for expected in ("api.anthropic.com", "acme.atlassian.net", "api.bitbucket.org",
                      "pypi.org", "files.pythonhosted.org", "registry.npmjs.org"):

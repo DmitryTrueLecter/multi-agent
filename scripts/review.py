@@ -80,8 +80,7 @@ def cmd_report(tracker, config, key, argv):
     if verdict not in ("pass", "bounce"):
         issue.die("--verdict must be pass or bounce")
     if "--body-file" in options:
-        with open(options["--body-file"]) as f:
-            body = f.read().strip()
+        body = issue.read_body("@" + options["--body-file"]).strip()
     elif "--body" in options:
         body = issue.read_body(options["--body"]).strip()
     else:

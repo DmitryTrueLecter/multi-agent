@@ -31,7 +31,7 @@ Process the Sentinel flag queue: per flag, read the cited location, classify, pr
 4. Print the report in the format below — headings and field labels verbatim. Before printing, re-read the format against the draft.
 5. Wait for the user. Per flag, on their word:
    - **apply** → `Write` the rewrite, then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "applied: <one-line summary>"`.
-   - **route** → `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "<summary>" --labels agent:team-lead --description -` (lands in `to_do + agent:team-lead`, the coordination queue `/dma:run` walks first), then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "routed via <new-KEY>"`. Route when the fix needs another role — architect consultation plus `Mode: structure`, area scaffolding, cross-area cleanup.
+   - **route** → `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "<summary>" --labels agent:team-lead --description @<file>` (lands in `to_do + agent:team-lead`, the coordination queue `/dma:run` walks first), then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "routed via <new-KEY>"`. Route when the fix needs another role — architect consultation plus `Mode: structure`, area scaffolding, cross-area cleanup.
    - **resolve only** (obsolete / duplicate / not actionable) → `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "<reason>"`.
    - **silent, unclear, or deferred** → the flag stays in the queue.
 6. Resolved flags stay in `done`; never delete one.

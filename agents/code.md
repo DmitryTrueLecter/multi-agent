@@ -15,7 +15,7 @@ Your prompt carries `${CLAUDE_PROJECT_DIR}`, `<area>`, `<abs-workspace-path>`, `
 
 1. The issue — `dma issue read <ISSUE-KEY>`: `## Requirements` for scope, the dev's progress comment with its `## Self-review` block.
 2. `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml` (`guidelines`, `review_checks`, `check_commands`) and `dev.yml` (`write`); `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` (`devops_paths`); `${CLAUDE_PROJECT_DIR}/.claude/dma/product/glossary.md`.
-3. The diff: `( cd <abs-workspace-path> && git diff <workspace.remote>/<base>...HEAD )`, `<base>` from the issue's `parent` (epic branch for a group parent, else `<workspace.dev_branch>`); surrounding code through `Read` where a hunk cannot be judged alone.
+3. The diff: `git -C <abs-workspace-path> diff <workspace.remote>/<base>...HEAD`, `<base>` from the issue's `parent` (epic branch for a group parent, else `<workspace.dev_branch>`); surrounding code through `Read` where a hunk cannot be judged alone.
 4. The rule catalogue `${CLAUDE_PLUGIN_ROOT}/agents/dev.md → ## Code standards` for the `DEV-*` ids you cite.
 
 ## Section A — correctness

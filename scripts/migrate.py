@@ -58,6 +58,10 @@ EXCLUDED_COMMANDS = [
     "git pull *",
     "git push *",
     "git ls-remote *",
+    "git -C * fetch *",
+    "git -C * pull *",
+    "git -C * push *",
+    "git -C * ls-remote *",
     "dma *",
 ]
 
@@ -175,7 +179,7 @@ def step_settings(project_dir, dry_run):
         changes.append(f"permissions.deny: +{n} rule(s)")
 
     sandbox = settings.setdefault("sandbox", {})
-    for key, value in (("enabled", True), ("failIfUnavailable", True)):
+    for key, value in (("enabled", True), ("failIfUnavailable", True), ("allowUnsandboxedCommands", False)):
         if key not in sandbox:
             sandbox[key] = value
             changes.append(f"sandbox.{key}: {json.dumps(value)}")
@@ -183,6 +187,11 @@ def step_settings(project_dir, dry_run):
     if n:
         changes.append(f"sandbox.excludedCommands: +{n}")
     network = sandbox.setdefault("network", {})
+    if "allowLocalBinding" not in network:
+        # Test suites, fakes and dev servers listen on local ports; this opens no
+        # outbound route (loopback connects still go through the proxy rules).
+        network["allowLocalBinding"] = True
+        changes.append("sandbox.network.allowLocalBinding: true")
     n = union_into(network, "allowedDomains", allowed_domains(project_dir))
     if n:
         changes.append(f"sandbox.network.allowedDomains: +{n}")

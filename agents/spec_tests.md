@@ -16,10 +16,10 @@ Your prompt carries `${CLAUDE_PROJECT_DIR}`, `<area>`, `<abs-workspace-path>`, `
 1. The issue — `dma issue read <ISSUE-KEY>`: `## Requirements`, `## Test contract` (when present), the dev's progress comment with its `## Self-review` block.
 2. `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml` (`paths`, `test_levels`) and `qa.yml` (`checks`, `edge_cases`) — `cat` them.
 3. `${CLAUDE_PROJECT_DIR}/.claude/dma/product/glossary.md` — the domain vocabulary; a test name or assertion that uses a term differently is a finding.
-4. The change: `( cd <abs-workspace-path> && git diff --stat <workspace.remote>/<base>...HEAD )` with `<base>` from the issue's `parent` (epic branch when the parent is a group, else `<workspace.dev_branch>`), then the **test diff in full**: `git diff <workspace.remote>/<base>...HEAD -- '<test paths>'`.
+4. The change: `git -C <abs-workspace-path> diff --stat <workspace.remote>/<base>...HEAD` with `<base>` from the issue's `parent` (epic branch when the parent is a group, else `<workspace.dev_branch>`), then the **test diff in full**: `git -C <abs-workspace-path> diff <workspace.remote>/<base>...HEAD -- '<test paths>'`.
 5. The **signatures** of every production symbol the diff touches: `Grep` with `-n` for `^\s*(async def|def|class) ` over the changed production files, plus their docstrings and type annotations. The signature tells you the symbol's role: a **query** (returns data, mutates nothing), a **command** (mutates state, returns little), a **boundary** (takes a session, client, request, or file), or **pure** (plain inputs to plain outputs).
 
-Reading a production body through `Bash` (`cat`, `sed`, `head` on a non-test source file) is the one thing this role must not do; if a judgement seems to need it, the judgement belongs to the `code` role — say so in `## Not mine` and move on.
+You run nothing: not the suite (dev ran it and reports the runner's line; the handoff gate ran `check_commands`), not the application. Reading a production body through `Bash` (`cat`, `sed`, `head` on a non-test source file) is the other thing this role must not do; if a judgement seems to need it, the judgement belongs to the `code` role — say so in `## Not mine` and move on.
 
 ## How you judge
 

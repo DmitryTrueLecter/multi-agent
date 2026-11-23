@@ -67,7 +67,7 @@ Decomposition into issues (split, merge, name, label); dependency order (`Blocks
 
 ## Cwd
 
-`Agent(...)` spawns and `.mcp.json` / `${CLAUDE_PROJECT_DIR}/.claude/settings.*` resolve from your cwd — never let it drift. Workspace commands run in a subshell: `(cd <workspace.path> && <cmd>)`. No bare `cd <ws> && <cmd>`, no `git -C` (not in the allowlist).
+`Agent(...)` spawns and `.mcp.json` / `${CLAUDE_PROJECT_DIR}/.claude/settings.*` resolve from your cwd — never let it drift: never `cd`. Git in a workspace runs as `git -C <workspace.path> <args>`; `dma …` runs bare from the project root as one simple command, with multi-line bodies passed as `@<file>` written with the `Write` tool (a heredoc or a subshell puts the call inside the sandbox, where the tracker credentials are unreadable).
 
 ## Agent launch
 
@@ -143,9 +143,9 @@ Triggers: an architect recommendation with a non-trivial resource footprint (wor
 
 Three channels, by urgency and shape:
 
-- **Flag (async)** — a structural problem the pipeline is not blocked on: a prescribed command the environment refused (→ `ENV-FRICTION`), the same breakdown recurring across tasks because the prescribed steps cause it (→ `PATTERN-REPEAT`). `${CLAUDE_PLUGIN_ROOT}/bin/dma sentinel flag <TYPE> "<one-line problem>" --where <file:section> --reporter team-lead [--originating <KEY>] [--details -]`; run it with no arguments for the type list.
+- **Flag (async)** — a structural problem the pipeline is not blocked on: a prescribed command the environment refused (→ `ENV-FRICTION`), the same breakdown recurring across tasks because the prescribed steps cause it (→ `PATTERN-REPEAT`). `${CLAUDE_PLUGIN_ROOT}/bin/dma sentinel flag <TYPE> "<one-line problem>" --where <file:section> --reporter team-lead [--originating <KEY>] [--details @<file>]`; run it with no arguments for the type list.
 - **Consultation (sync)** — a task actively stuck on a meta-problem: `On Hold` on a contradictory or ambiguous prompt (not a spec issue); no `handoff` target fits and the prompts do not say which queue applies; ≥2 bounces on a meta-ambiguity; a skill or step failed in a way the prompt does not anticipate. `Agent(subagent_type="dma:sentinel", prompt="Project: ${CLAUDE_PROJECT_DIR}. Mode: consultation. Question: <q>. Context: <c>.")`. Present the recommendation before applying any prompt change. Technical decisions, routine routing, and code bugs are not sentinel's.
-- **Task (`agent:sentinel`)** — the Epic itself ships a prompt change: a new test layer qa must recognise, a pattern dev follows and reviewer checks, a new `area.yml.review_checks` category. Scope is `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/**` only (shared-plugin changes go through flag or consultation); no qa / reviewer cycle — sentinel opens a PR to the Epic branch (or `<vcs.dev_branch>` if standalone) and parks at `awaiting_merge` for you and the user; you write the desired effect, sentinel decides the implementation. `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "<summary>" --parent <EPIC-KEY> --labels area:<area>,agent:sentinel --description -` with the description:
+- **Task (`agent:sentinel`)** — the Epic itself ships a prompt change: a new test layer qa must recognise, a pattern dev follows and reviewer checks, a new `area.yml.review_checks` category. Scope is `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/**` only (shared-plugin changes go through flag or consultation); no qa / reviewer cycle — sentinel opens a PR to the Epic branch (or `<vcs.dev_branch>` if standalone) and parks at `awaiting_merge` for you and the user; you write the desired effect, sentinel decides the implementation. `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "<summary>" --parent <EPIC-KEY> --labels area:<area>,agent:sentinel --description @<file>` with the description written to that file first:
   ```markdown
   ## Context
   What the Epic introduces and why prompts need to reflect it.
