@@ -3,8 +3,8 @@
     dma migrate settings [--dry-run]   permissions.deny + sandbox in .claude/settings.json
     dma migrate launch   [--dry-run]   current launch recipes in .claude/dma/Justfile (auto mode, env file)
     dma migrate credentials [--dry-run] secrets out of the MCP config into ~/.config/dma/<project>/.env
-    dma migrate rules    [--dry-run]   mechanical ENFORCEMENT greps → check_commands, guidelines → .claude/rules
-    dma migrate all      [--dry-run]   every step above, in order
+    dma migrate rules    [--dry-run] [--area <name>]   mechanical ENFORCEMENT greps → check_commands, guidelines → .claude/rules
+    dma migrate all      [--dry-run] [--area <name>]   every step above, in order (`--area` scopes the rules step)
 
 Every step is additive and idempotent: it never removes a key, never rewrites a
 value the project already set, and a second run reports nothing to do. The
@@ -342,8 +342,8 @@ def step_credentials(project_dir, dry_run):
         print(f"credentials: wrote {local_path}")
 
 
-def step_rules(project_dir, dry_run):
-    migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat())
+def step_rules(project_dir, dry_run, only_area=None):
+    migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat(), only_area)
 
 
 STEPS = {"settings": step_settings, "launch": step_launch, "credentials": step_credentials, "rules": step_rules}
@@ -358,14 +358,19 @@ def main(argv):
     project_dir = PROJECT_DIR
     if "--project" in rest:
         project_dir = os.path.realpath(rest[rest.index("--project") + 1])
+    only_area = rest[rest.index("--area") + 1] if "--area" in rest else None
     if step == "all":
-        for name in ("settings", "launch", "credentials", "rules"):
+        for name in ("settings", "launch", "credentials"):
             STEPS[name](project_dir, dry_run)
+        step_rules(project_dir, dry_run, only_area)
         return 0
     if step not in STEPS:
         print(__doc__.strip(), file=sys.stderr)
         return 1
-    STEPS[step](project_dir, dry_run)
+    if step == "rules":
+        step_rules(project_dir, dry_run, only_area)
+    else:
+        STEPS[step](project_dir, dry_run)
     return 0
 
 

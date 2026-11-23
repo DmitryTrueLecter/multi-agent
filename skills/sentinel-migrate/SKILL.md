@@ -17,7 +17,7 @@ In 735 review comments of one project, one cited an area rule; the agents read t
 ## Procedure
 
 1. Prime: `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/area-config-schema.md` (fields and their readers) and `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/agent-roles.md → ## Settled decisions`.
-2. **Mechanical part.** `dma migrate all --dry-run`; print its output verbatim. On the user's OK, `dma migrate all` and print what changed. Additive and idempotent: a migrated project prints `nothing to do` per step and this step is done. The `rules: <area>: N ENFORCEMENT clause(s) need judgment` lines are step 4's input.
+2. **Mechanical part.** `dma migrate all --dry-run`, with `--area <name>` when `Area:` is given (settings, launch and credentials are project-wide either way; the rules step then touches that area alone, so no verbatim rules file is written for an area whose judgment pass has not come). Print the output verbatim. On the user's OK, the same command without `--dry-run` and print what changed. Additive and idempotent: a migrated project prints `nothing to do` per step and this step is done. The `rules: <area>: N ENFORCEMENT clause(s) need judgment` lines are step 4's input.
 3. **Rules file, per area.** Read `.claude/rules/<area>.md` (the verbatim copy) and the code its `paths:` cover, enough to see what the files already show. Classify every entry:
    - **keep** — a prohibition or a concrete threshold the code does not show and no grep can catch; the reason names why a grep cannot.
    - **convert** — a prescription whose violation a grep finds → a `check_commands` entry (`"# <ID>\n! ( <grep> )"`), run from the project root and passing on the current checkout; the prose line goes.

@@ -103,6 +103,24 @@ def test_second_run_adds_nothing_and_keeps_a_pruned_rules_file(tmp_path):
     assert rules_path.read_text().endswith("pruned\n")
 
 
+def test_area_option_scopes_the_step_to_that_area(tmp_path, capsys):
+    """The judgment pass runs one area at a time; a verbatim rules file written
+    for an area whose pass has not come would sit in every agent's context."""
+    project = make_project(tmp_path)
+    other = project / ".claude" / "dma" / "areas" / "frontend"
+    other.mkdir()
+    (other / "area.yml").write_text("name: frontend\npaths:\n  - apps/frontend/**\nguidelines:\n  - Use the design tokens.\n")
+    assert run(project, "--area", "backend") == 0
+    rules = project / ".claude" / "rules"
+    assert (rules / "backend.md").exists()
+    assert not (rules / "frontend.md").exists()
+    capsys.readouterr()
+    assert run(project, "--area", "nope") == 0
+    assert "no area named nope" in capsys.readouterr().out
+    assert migrate.main(["all", "--project", str(project), "--area", "frontend", "--dry-run"]) == 0
+    assert not (rules / "frontend.md").exists(), "dry run through `all` writes nothing"
+
+
 def test_dry_run_writes_nothing(tmp_path):
     project = make_project(tmp_path)
     run(project, "--dry-run")

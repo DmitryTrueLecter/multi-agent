@@ -119,13 +119,21 @@ def rules_markdown(area_name, area, dev, date):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def step_rules(project_dir, dry_run, today):
+def step_rules(project_dir, dry_run, today, only_area=None):
+    """`only_area` scopes the step to one area: the judgment pass that follows
+    runs one area at a time, and a verbatim rules file written for an area whose
+    pass has not come yet would sit in every agent's context meanwhile."""
     areas_dir = os.path.join(project_dir, ".claude", "dma", "areas")
     rules_dir = os.path.join(project_dir, ".claude", "rules")
     if not os.path.isdir(areas_dir):
         print("rules: no areas, skipped")
         return
+    if only_area and not os.path.isdir(os.path.join(areas_dir, only_area)):
+        print(f"rules: no area named {only_area} under .claude/dma/areas/")
+        return
     for name in sorted(os.listdir(areas_dir)):
+        if only_area and name != only_area:
+            continue
         area_dir = os.path.join(areas_dir, name)
         area_yml = os.path.join(area_dir, "area.yml")
         if not os.path.isfile(area_yml):
