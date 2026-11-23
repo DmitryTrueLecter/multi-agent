@@ -1,5 +1,5 @@
 ---
-description: "Run agent: /dma:run | /dma:run <ISSUE-KEY> | /dma:run pipeline | /dma:run all | /dma:run dev | /dma:run <area/role>"
+description: "Run a task through the agents: /dma:run [<ISSUE-KEY>] (full cycle) | /dma:run step [<ISSUE-KEY>] (one stage) | /dma:run all | /dma:run dev | /dma:run <area/role>"
 ---
 
 Launch a subagent to work on a tracker task.
@@ -10,19 +10,22 @@ Launch a subagent to work on a tracker task.
 
 | Command | What it does |
 |---------|-------------|
-| `/dma:run` | Auto-find highest priority task, run one step |
-| `/dma:run <ISSUE-KEY>` | Run the responsible agent for this issue (role from label) |
-| `/dma:run pipeline` | Find highest priority task, run full cycle (dev → qa → reviewer → done) |
-| `/dma:run pipeline <ISSUE-KEY>` | Run full cycle for a specific task |
-| `/dma:run all` | Run tasks until the board is clear (each task = full pipeline) |
-| `/dma:run dev` | First available `to_do` task for **any** area's dev |
-| `/dma:run qa` | First available `qa` task for **any** area's qa |
-| `/dma:run reviewer` | First available `code_review` task for **any** area's reviewer |
-| `/dma:run devops` | First available `to_do` task labelled `agent:devops` |
-| `/dma:run sentinel` | First available `to_do` task labelled `agent:sentinel` |
-| `/dma:run <area>/dev` | First available `to_do` task for that area's dev |
-| `/dma:run <area>/<role> <ISSUE-KEY>` | Run a specific role on a specific issue (override role) |
-| `/dma:run <KEY-1> <KEY-2>` | Two separate parallel agents (roles from labels) |
+| `/dma:run` | Pick the highest-priority claimable task and run it through the **full cycle** |
+| `/dma:run <ISSUE-KEY>` | Full cycle for this task, from its current status |
+| `/dma:run <KEY-1> <KEY-2>` | A full cycle per task, in parallel, each advanced on its own notifications |
+| `/dma:run all` | Full cycles until the board is clear |
+| `/dma:run step` | Pick the highest-priority claimable task and run **one stage** |
+| `/dma:run step <ISSUE-KEY>` | One stage for this task (the role its `agent:` label names) |
+| `/dma:run dev` | One stage: first available `to_do` task for **any** area's dev |
+| `/dma:run review` | One stage: first available `code_review` task of the review stage |
+| `/dma:run qa`, `/dma:run reviewer` | One stage from the legacy queues |
+| `/dma:run devops` | One stage: first available `to_do` task labelled `agent:devops` |
+| `/dma:run sentinel` | One stage: first available `to_do` task labelled `agent:sentinel` |
+| `/dma:run <area>/dev` | One stage: first available `to_do` task for that area's dev |
+| `/dma:run <area>/<role> <ISSUE-KEY>` | One stage: a specific role on a specific issue (override role) |
+| `/dma:run pipeline [<ISSUE-KEY>]` | Synonym of the full cycle, kept for one release; `/dma:run [<ISSUE-KEY>]` is the form to use |
+
+The full cycle is the default because that is what a task is expected to do: go from `to_do` to a PR with nobody driving it stage by stage. A single stage is for re-running or debugging one role, hence the explicit `step` word and the role shortcuts.
 
 **Role → queue mapping** (each role picks from one queue and claims by transitioning to `in_progress`):
 
@@ -46,7 +49,7 @@ The `agent:` label disambiguates queues that share a status: `code_review` split
 
 Reviewer-approved tasks sit in `statuses.awaiting_merge` until the user merges or declines the PR in the VCS platform. Before searching for the next task to run, this pre-flight syncs those user decisions into the issue tracker.
 
-**When to run.** As the very first step of every `/dma:run` invocation — auto-mode, pipeline mode, all mode, single-issue mode, role-only shortcut. On `/dma:run all`, re-runs before each iteration's task pickup.
+**When to run.** As the very first step of every `/dma:run` invocation — full cycle, step mode, all mode, role shortcut. On `/dma:run all`, re-runs before each iteration's task pickup.
 
 Run `dma board reconcile` — one Bash call. It finds the tasks sitting in `<statuses.awaiting_merge>`, matches each to the newest pull request on its branch, and applies the decision (declined → `agent:dev` + `to_do`; merged → `done`, with the stale-tip guard and group close-out). It reads `config.yml` and the credentials itself. `NO_BACKEND` in the output means the project's tracker or VCS host has no backend (the message names it) — stop and tell the user; there is no other path, and skipping the pre-flight would leave merged work unreconciled. Any other failure: stop and report the stderr. Single-PR failures are logged and skipped, and the next pre-flight retries them.
 
@@ -54,7 +57,7 @@ Run `dma board reconcile` — one Bash call. It finds the tasks sitting in `<sta
 
 A task in `<statuses.in_progress>` with an `agent:<role>` label is either being worked on right now (this session or another) or was abandoned mid-flight by an externally-terminated subagent (usage limit, sandbox kill, OOM). The tracker alone cannot tell the two apart, and this session's `TaskList` only sees its own subagents. This pre-flight surfaces ambiguous tasks and asks the user — it never rolls back automatically.
 
-**When to run.** Once per `/dma:run` invocation, immediately after the PR-feedback pre-flight, before the first queue search. Runs in every mode (`/dma:run`, `/dma:run pipeline`, `/dma:run all`, `/dma:run <KEY>`, role-only shortcut). On `/dma:run all`, does **not** re-run before each iteration — within a single invocation, the only new in-progress tasks are ones this session just spawned.
+**When to run.** Once per `/dma:run` invocation, immediately after the PR-feedback pre-flight, before the first queue search. Runs in every mode (`/dma:run`, `/dma:run <KEY>`, `/dma:run step …`, `/dma:run all`, role shortcut). On `/dma:run all`, does **not** re-run before each iteration — within a single invocation, the only new in-progress tasks are ones this session just spawned.
 
 1. **List in-progress tasks** — one call, the `agent:<role>` label is in the output:
    ```
@@ -133,82 +136,87 @@ When step 7 prepares a `team-lead` epic close-out spawn, the worktree is created
 
 `dma issue handoff <KEY> done` gives the work area back (it looks in every area's checkout). `/dma:run` does not clean up on its own. Orphaned work areas (task closed via UI, the PR-feedback pre-flight skipped, etc.) surface in `/dma:sentinel healthcheck` (HC-WT-001).
 
-## Auto-mode (`/dma:run` without arguments)
+## Task pickup (no key given)
+
+```
+dma issue claim --any
+```
+
+The command walks the queues in the priority order of the **Role → queue mapping** table, skips tasks whose blockers are not all `done`, claims the first it can, and prints `role:`, `area:` and the full issue. `QUEUE_EMPTY` or `BOARD_CONTENDED` means nothing is claimable — the output says why (empty queues, which tasks were skipped as blocked, or that another runner won every race). Report that and stop. On success the claim is the stage's claim (step 6 of "Steps" is done): continue from step 7 with the `role`, `area` and key the command printed.
+
+## Full cycle (`/dma:run [<ISSUE-KEY>]`; `/dma:run pipeline [<ISSUE-KEY>]` is a synonym)
+
+Run one task from its current status until it reaches a status no agent role drives.
 
 0. **Run pre-flights** — `dma board reconcile` (see "PR feedback reconciliation" above), then the stuck-task scan (see "Stuck task pre-flight" above).
-1. **Claim the highest-priority task**:
-   ```
-   dma issue claim --any
-   ```
-   The command walks the queues in the priority order of the **Role → queue mapping** table, skips tasks whose blockers are not all `done`, claims the first it can, and prints `role:`, `area:` and the full issue. `QUEUE_EMPTY` or `BOARD_CONTENDED` means nothing is claimable — the output says why (empty queues, which tasks were skipped as blocked, or that another runner won every race). Report that and stop.
-2. Continue from step 7 of "Steps" below with the `role`, `area` and key the command printed.
 
-## Pipeline mode (`/dma:run pipeline [ISSUE-KEY]`)
+1. **Find the task:** the given `ISSUE-KEY`, or "Task pickup" above when none was given. With several keys, run one cycle per key: spawn every first stage in the same response and advance each cycle on its own notifications.
 
-Run a single task through the **full lifecycle** until `done` (or until it gets stuck on `on_hold`).
+2. **Run the stage for the current status** through "Steps" below (claim, prepare, spawn, wait, result line). Status and `agent:` label pick the stage:
 
-**Devops tasks are not eligible for pipeline mode** — they have no qa/reviewer cycle, and `awaiting_ops` requires human action that the agent loop cannot drive. Use `/dma:run <DEVOPS-KEY>` (single step) instead. If a key labelled `agent:devops` is passed to pipeline mode, stop and report: "devops tasks run as a single step — use /dma:run <KEY> instead."
+   | Status + label | Stage |
+   |---|---|
+   | `to_do` + `agent:dev` | `dev` |
+   | `qa` | `qa` (legacy pipeline: no `stages` in config) |
+   | `code_review` + `agent:review` | the review stage: every role in parallel, then `dma review resolve` |
+   | `code_review` + `agent:reviewer` | `reviewer` (legacy) |
+   | `code_review` Epic + `agent:team-lead` | epic close-out |
+   | `to_do` + `agent:devops`, `agent:sentinel` or `agent:team-lead` | that role, once: what follows is human-driven (`awaiting_ops`, `awaiting_merge`) or the task was a coordination step |
+   | `on_hold` | team-lead triage, once: it ends with an analysis and a proposal for the user, who decides. Nothing to continue automatically |
 
-0. **Run pre-flights** before the first stage — `dma board reconcile` (see "PR feedback reconciliation" above) and stuck-task scan (see "Stuck task pre-flight" above).
+3. **After the stage's result line**, re-read the issue with `dma issue read <KEY>` and route on the new status:
+   - `to_do`, `qa` or `code_review` → next stage, from step 2. A send-back (review → dev) is a stage like any other.
+   - `awaiting_merge`, `awaiting_ops` or `done` → the cycle is complete. Report `◆ <KEY> cycle complete — <status><, PR url when one was opened>`.
+   - `on_hold` reached during the run → report `◆ <KEY> parked — <one line from the handoff comment>` and stop. The user decides; `/dma:run <KEY>` then runs the triage.
+   - still `in_progress` with an `agent:` label after a clean completion → the role ended without a handoff. Report `✗ <KEY> stalled — <role> finished without moving the task` and stop; the stuck-task pre-flight surfaces it next time.
 
-1. **Find the task:**
-   - If `ISSUE-KEY` given: use it.
-   - If no key: use auto-mode priority to find one task.
+4. **Round guard.** The review stage's `max_rounds` (config, default 2) ends review ↔ dev ping-pong by handing the task to team-lead, so the cycle ends by the rule above. For the legacy qa/reviewer cycle count the send-backs yourself: after **3**, stop and report.
 
-2. **Execute stages sequentially:**
-   - If task is in `to_do` with `agent:team-lead`: run `team-lead` (single step) — coordination task, no pipeline beyond it.
-   - If task is in `to_do` with `agent:dev`: run `dev`, then the review stage when `config.yml` declares `stages.review` (dev's handoff lands it in `code_review` + `agent:review`), else `qa` → `reviewer`.
-   - If task is in `qa`: run `qa` → then `reviewer` (legacy).
-   - If task is in `code_review` with `agent:review`: run the review stage (step 9, "review stage"); with `agent:reviewer`: run `reviewer` (legacy).
-   - If task is in `on_hold`: run `team-lead`, then restart from whatever status it lands in.
+## Step mode (`/dma:run step [<ISSUE-KEY>]`, role shortcuts)
 
-3. **Between stages**, re-read the issue to check its current status:
-   - If the task was sent back (e.g. qa → dev), **re-run** from the new status.
-   - If the task moved to `on_hold`, report to user and stop.
-   - If the task reached `done`, report success.
-
-4. **Guard against infinite loops**: track how many times the task has bounced back. After **3 bounces** (e.g. qa rejects → dev fixes → qa rejects again → ...), stop and report to user.
+One stage, then stop: the given task's current stage, or the first claimable task's ("Task pickup" for `step` alone, the role's own queue for a shortcut). Steps 0–10 of "Steps" and nothing after the result line. For re-running or debugging one role; the full cycle is the normal form.
 
 ## All mode (`/dma:run all`)
 
-Run tasks until the board is clear.
+Full cycles until the board is clear.
 
 1. **Run pre-flights** — `dma board reconcile` (see "PR feedback reconciliation" above) runs before each iteration; the stuck-task scan (see "Stuck task pre-flight" above) runs only on the first iteration.
-2. Use auto-mode priority to find a task.
-3. Run it through the **full pipeline** (same as pipeline mode).
-4. After the task reaches `done` (or `on_hold`), go back to step 1 (reconciliation runs again before the next iteration).
-5. Stop when no tasks are found at any priority level.
+2. "Task pickup" for the next task.
+3. Run its **full cycle**.
+4. When the cycle ends (complete, parked or stalled), go back to step 1.
+5. Stop when the pickup reports `QUEUE_EMPTY`.
 6. Report a summary of what was completed.
 
-**Guard**: after **3 consecutive `on_hold` results**, stop and report — the board likely needs human attention.
+**Guard**: after **3 consecutive** parked or stalled cycles, stop and report — the board likely needs human attention.
 
 ## Stop semantics
 
-Subagents launched by `/dma:run` always run in **background mode** (see step 8 in "Steps"), so this main session is responsive to user messages while a subagent works. The user can interrupt the loop at any time.
+Subagents launched by `/dma:run` always run in **background mode** (see step 9 in "Steps"), so this main session is responsive to user messages while a subagent works. The user can interrupt the loop at any time.
 
 **Stop intent.** A user message containing `stop`, `abort`, `cancel`, or equivalent phrasing means "kill the current subagent and exit the loop". Be conservative: a permission approval (`yes`, `ok`), a follow-up question, or any other message is **not** stop intent — only act on explicit signals.
 
 **On stop:**
 
 1. Call `TaskStop` with `task_id` set to the `agentId` you captured when spawning the current background subagent.
-2. Do **not** spawn the next subagent. Exit pipeline / all-mode cleanly.
+2. Do **not** spawn the next subagent. Exit the cycle (or all mode) cleanly.
 3. Report to the user: `Stopped <ISSUE-KEY> mid-flight. Completed in this run: <list of issues that reached done or terminal state>.`
 
 **Fallback** if `TaskStop` fails or returns an error: do not spawn the next agent, let the current one finish on its own, then exit the loop. Tell the user explicitly: "TaskStop failed — waiting for current subagent to complete, then will exit. New subagents will not be started."
 
 **Kill latency.** `TaskStop` interrupts the subagent at its next decision point — between tool calls, not in the middle of one. If the subagent is currently inside a long-running Bash command (e.g. a slow test suite), it finishes that command first and exits afterwards. In typical multi-agent flows (many short tracker / git / file operations) the kill takes seconds.
 
-## Steps (for single-step modes)
+## Steps (one stage)
 
-0. **Run pre-flights** before parsing arguments — `dma board reconcile` (see "PR feedback reconciliation" above) and stuck-task scan (see "Stuck task pre-flight" above). Both apply even on `/dma:run <ISSUE-KEY>`, so a queued user-decline and any half-claimed in-progress task surface before this manual run picks anything up.
+Every mode runs its stages through these steps; the mode decides only what happens after step 10's result line.
+
+0. **Run pre-flights** before parsing arguments — `dma board reconcile` (see "PR feedback reconciliation" above) and stuck-task scan (see "Stuck task pre-flight" above). Both apply even on `/dma:run <ISSUE-KEY>`, so a queued user-decline and any half-claimed in-progress task surface before this run picks anything up. Once per invocation, not per stage.
 
 1. Parse `$ARGUMENTS`:
-   - If empty: auto-mode (see above).
-   - If `pipeline` [+ optional key]: pipeline mode.
-   - If `all`: all mode.
-   - If argument matches an issue key pattern (e.g. `<ISSUE-KEY>`): issue-key mode — resolve role from `agent:` label, area from `area:` label.
-   - If `dev`, `qa`, or `reviewer`: role-only shortcut.
-   - Multiple issue keys: launch parallel agents.
+   - Empty, or one or more issue keys: **full cycle** (see above); with keys, one cycle per key. The role comes from the `agent:` label, the area from the `area:` label.
+   - `pipeline` [+ optional key]: synonym of the full cycle.
+   - `all`: all mode.
+   - `step` [+ optional key]: step mode.
+   - `dev`, `review`, `qa`, `reviewer`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>` [+ optional key]: role shortcut, step mode.
 
 2. Find target task(s):
    - If issue keys given: use `dma issue read <KEY>` on each — determine role from `agent:` label and area from `area:` label.
@@ -296,6 +304,8 @@ Subagents launched by `/dma:run` always run in **background mode** (see step 8 i
 
 10. **End your turn after the spawn** — do **not** poll, do **not** sleep. The harness will notify you automatically when the background subagent completes.
 
+    **The first thing you do on a notification is print the result line** — the `✓` / `✗` / `⏸` line below, or the `RESOLVED` line for the review stage — before `dma issue read`, before the next spawn, in every mode. A cycle that advances silently looks exactly like one that hung.
+
     **Review stage:** wait until every role's notification has arrived (one task, several subagents). If any role ended by external termination (see below), stop the loop and run nothing: the task stays `in_progress` + `agent:review` for the stuck-task pre-flight. Otherwise run, once:
     ```
     dma review resolve <ISSUE-KEY>
@@ -304,5 +314,5 @@ Subagents launched by `/dma:run` always run in **background mode** (see step 8 i
 
     For every other spawn, classify the final result before reporting:
 
-    - **Clean completion** — final result describes a handoff, a stop reason, or a normal terminal state. Report `✓ <ISSUE-KEY> done — <one-sentence summary>` or `✗ <ISSUE-KEY> blocked — <reason>` and continue per the active mode (next stage in pipeline mode, next task in all mode, or stop in single-step modes).
+    - **Clean completion** — final result describes a handoff, a stop reason, or a normal terminal state. Report `✓ <ISSUE-KEY> done — <one-sentence summary>` or `✗ <ISSUE-KEY> blocked — <reason>` and continue per the active mode (next stage in the full cycle, next task in all mode, stop in step mode).
     - **External termination** — final result matches one of: `session limit`, `usage limit`, `rate limit`, `killed`, `aborted`, `OOM`, or other phrasing indicating the subagent did not exit on its own decision. Report `⏸ <ISSUE-KEY> interrupted (external — <quote the trigger phrase>)` and **stop the loop** — do not advance the pipeline, do not pick the next task in all-mode. Make no tracker changes: the task stays in `<statuses.in_progress>` with `agent:<role>` and will be surfaced by the stuck-task pre-flight on the next `/dma:run` invocation.
