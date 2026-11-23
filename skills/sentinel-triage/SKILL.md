@@ -89,16 +89,24 @@ The rule requires every outbound call to wrap itself in `RetryPolicy.exponential
 ```yaml
 - "PAY-RETRY-BACKOFF: retries live in the shared transport (`libs/net/client.py`); a call site retries nothing itself. A `for`/`while` loop around an outbound call, or a `sleep(` between attempts, is a violation. ENFORCEMENT: `grep -rnE 'for attempt|while .*retry|time\\.sleep\\(' apps/payments/clients/` — any hit is a violation."
 ```
-`guidelines` — before:
+`guidelines` entry 1 — before:
 ```
 - Wrap outbound calls in `RetryPolicy.exponential()`; never call `httpx` directly.
 ```
-`guidelines` — after:
+`guidelines` entry 1 — after:
 ```yaml
 - Send outbound calls through `libs/net/client.py` and leave retries to it (PAY-RETRY-BACKOFF).
 ```
+`guidelines` entry 2 — before:
+```
+- Back off exponentially between retries; a retry storm on a flaky endpoint is a violation.
+```
+`guidelines` entry 2 — after:
+```
+(deleted — its action, "leave retries to the transport", is entry 1; the violation list lives in PAY-RETRY-BACKOFF)
+```
 
-**Checked:** references (`RetryPolicy.exponential()` → `libs/net/client.py`, the helper no longer exists); thresholds ("retries responsibly" in the draft → the loop/sleep detection); voice (guideline draft opened "Retries are handled by…" → "Send … and leave …"); positive phrasing (guideline draft ended "never loop, never sleep between attempts" → dropped, the rule names the violations); one home (guideline draft repeated the rule's violation list → cites the rule ID and keeps only the action).
+**Checked:** references (`RetryPolicy.exponential()` → `libs/net/client.py`, the helper no longer exists); thresholds ("retries responsibly" in the draft → the loop/sleep detection); voice (guideline draft opened "Retries are handled by…" → "Send … and leave …"); positive phrasing (guideline draft ended "never loop, never sleep between attempts" → dropped, the rule names the violations); one home (entry 2 repeated entry 1's action and the rule's violation list → deleted, rule ID kept on entry 1).
 
 **Note:** `PAY-TIMEOUTS` cites `RetryPolicy` in its own text; it is not this flag's `where` — filed separately as PROJ-102.
 
