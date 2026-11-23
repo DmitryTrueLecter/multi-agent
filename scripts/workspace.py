@@ -71,6 +71,7 @@ def prepare(key, workspace_path=None, epic_key=None, area=None, create=None):
     # The overrides are complete only when both the checkout and the create
     # decision are given; `--epic` absent then means a standalone task, not
     # "unknown". Anything less and the issue is read to fill the gaps.
+    role = None                      # known only when the issue was read
     if workspace_path is None or create is None:
         issue_area, issue_epic, role = resolve(key, open_tracker_or_die())
         area = area or issue_area
@@ -85,7 +86,7 @@ def prepare(key, workspace_path=None, epic_key=None, area=None, create=None):
         task_branch.prepare(path, settings, key, epic_key)
     else:
         task_branch.checkout(path, settings, key, epic_key, create=False)
-    write_task_marker(path, key, area, role if workspace_path is None or create is None else None)
+    write_task_marker(path, key, area, role)
     return path
 
 

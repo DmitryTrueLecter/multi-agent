@@ -8,6 +8,7 @@ roles that read it.
 Run:  .venv/bin/pytest scripts/
 """
 
+import json
 import os
 import subprocess
 
@@ -318,6 +319,22 @@ def test_prepare_with_only_a_key_uses_the_epic_as_base(jira_project):
     rc, out = dma("prepare", "T-1")
     assert rc == 0, out
     assert "BASE=ai/T-9" in out, "the parent group is the base branch"
+
+
+def test_prepare_with_only_a_key_records_the_role_for_the_write_fence(jira_project):
+    """The first live cycle ran with `"role": null` in the marker, so the write
+    hook fenced nothing: the role read from the issue was dropped on the way to
+    the marker. The fence exists only when this holds."""
+    project, jira = jira_project
+    jira.add_issue("T-1", "In Progress", labels=["area:backend", "agent:dev"])
+
+    rc, out = dma("prepare", "T-1")
+    assert rc == 0, out
+    worktree = out.split("workspace: ", 1)[1].splitlines()[0].strip()
+    marker_path = git(worktree, "rev-parse", "--absolute-git-dir") + "/dma-task.json"
+    marker = json.loads(open(marker_path).read())
+    assert marker["role"] == "dev"
+    assert marker["area"] == "backend"
 
 
 def test_prepare_with_only_a_key_on_a_tracker_the_cli_cannot_read(jira_project):

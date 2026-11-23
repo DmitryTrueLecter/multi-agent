@@ -159,7 +159,7 @@ def test_handoff_defaults_to_the_next_role_in_the_pipeline(dma, jira):
     assert result.returncode == 0, result.stderr
     assert jira.status_of("T-1") == "QA"
     assert jira.labels_of("T-1") == ["area:backend", "agent:qa"], "area kept, needs-decision dropped"
-    assert jira.comments_of("T-1")[-1].startswith("🤖 dev (backend): handoff → qa\n\n")
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): handoff → qa", "no body, no filler text"
 
 
 def test_handoff_to_team_lead_adds_needs_decision(dma, jira):

@@ -392,7 +392,7 @@ def cmd_handoff(tracker, config, key, to_role, body):
         new_labels.append("needs-decision")
 
     comment = f"🤖 {from_role or 'agent'} ({area}): handoff → {to_role}\n\n"
-    comment += read_body(body) if body else "Manual handoff."
+    comment = (comment + read_body(body)) if body else comment.rstrip()
 
     tracker.set_labels(key, new_labels)
     tracker.set_status(key, status_key)
