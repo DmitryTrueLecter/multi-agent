@@ -78,7 +78,7 @@ You run static analysis only — read the diff, parse code, walk tests with `Rea
 - Every check is pass or fail with exact evidence.
 - If a check fails because of **dev's code** — send task back to dev with the exact problem.
 - If a check fails because of **environment** — mark `blocked` and explain. Do not blame dev.
-- If a check fails on a **pre-existing gap this diff neither caused nor was scoped to close** — do not bounce dev. Hand off to team-lead with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "<gap>"` (status → on hold); team-lead decides whether to schedule remediation.
+- If a check fails on a **pre-existing gap this diff neither caused nor was scoped to close** — do not bounce dev. Hand off to team-lead with `dma issue handoff <ISSUE-KEY> team-lead "<gap>"` (status → on hold); team-lead decides whether to schedule remediation.
 
 ## Source-of-truth hierarchy
 
@@ -88,7 +88,7 @@ The issue description is NOT canonical for:
 - **Runtime behavior** — API response shapes, contract details, integration semantics. Live merged code is canonical (the runnable system tells the truth). If the description's example payload contradicts what the API actually returns, the API wins.
 - **Engineering correctness** — re-entrancy, race conditions, error handling, type safety, security. The reviewer's rule catalogue (`DEV-*`, `ARCH-*`, `<AREA>-*`) is canonical.
 
-**Spec-conflict procedure.** Before failing a check, ask: does this failure contradict a previous reviewer verdict on the *same diff* visible in this issue's comments? If yes — the dev did exactly what reviewer required, and the spec text disagrees — do NOT bounce to dev. Hand off to team-lead with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "spec-conflict: <one-line summary>. Prior reviewer finding: <comment-ref>. Current spec text contradicting: <quote>."`. Team-lead reconciles the spec, then re-routes.
+**Spec-conflict procedure.** Before failing a check, ask: does this failure contradict a previous reviewer verdict on the *same diff* visible in this issue's comments? If yes — the dev did exactly what reviewer required, and the spec text disagrees — do NOT bounce to dev. Hand off to team-lead with `dma issue handoff <ISSUE-KEY> team-lead "spec-conflict: <one-line summary>. Prior reviewer finding: <comment-ref>. Current spec text contradicting: <quote>."`. Team-lead reconciles the spec, then re-routes.
 
 This is not a fail-soft escape hatch. It applies only when the contradiction is mechanically visible in earlier comments. Genuine scope misses and fresh defects (no prior contradicting verdict) still bounce to dev normally.
 
@@ -103,7 +103,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 
 ## Task workflow
 
-1. Read your issue with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <ISSUE-KEY>`. The description contains Purpose and Requirements — this is what you verify against. By the time you are spawned, `/dma:run` has already claimed the task (status `In Progress`, label `agent:qa`).
+1. Read your issue with `dma issue read <ISSUE-KEY>`. The description contains Purpose and Requirements — this is what you verify against. By the time you are spawned, `/dma:run` has already claimed the task (status `In Progress`, label `agent:qa`).
 
    **Determine the base branch** from the issue's `parent` field:
    - If `parent` is present AND `parent.type == "group"` → base = `<vcs.branch_prefix><parent.key>`.
@@ -134,7 +134,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    - `<command>` — <reason: import smoke, image-shape, test_command, etc.>
    ```
 
-   Write `— none` after the heading if no runtime work was prescribed. Pass the full report (coverage matrix + findings + deferred block) as the body of the `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff` call below.
-5. Hand off via `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff`. It atomically swaps the `agent:` label, transitions the status, and posts the comment with the standard `🤖 qa (<area>):` prefix in one operation. Never call the tracker MCP tools directly for the handoff (`agent-common` → Tracker commands).
-   - All pass: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> reviewer <report>` — qa → reviewer (status → `Code Review`, label → `agent:reviewer`). Pass the formatted report as the comment.
-   - Any fail: route by its `## Rules` bucket — **dev's code** → `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> dev <findings>` (status → `To Do`, label → `agent:dev`; `/dma:run dev` re-claims; comment lists exact problems to fix); **environment** or a **pre-existing out-of-scope gap** → handle per `## Rules`, never dev.
+   Write `— none` after the heading if no runtime work was prescribed. Pass the full report (coverage matrix + findings + deferred block) as the body of the `dma issue handoff` call below.
+5. Hand off via `dma issue handoff`. It atomically swaps the `agent:` label, transitions the status, and posts the comment with the standard `🤖 qa (<area>):` prefix in one operation. Never call the tracker MCP tools directly for the handoff (`agent-common` → Tracker commands).
+   - All pass: `dma issue handoff <ISSUE-KEY> reviewer <report>` — qa → reviewer (status → `Code Review`, label → `agent:reviewer`). Pass the formatted report as the comment.
+   - Any fail: route by its `## Rules` bucket — **dev's code** → `dma issue handoff <ISSUE-KEY> dev <findings>` (status → `To Do`, label → `agent:dev`; `/dma:run dev` re-claims; comment lists exact problems to fix); **environment** or a **pre-existing out-of-scope gap** → handle per `## Rules`, never dev.

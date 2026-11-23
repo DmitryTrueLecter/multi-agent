@@ -10,7 +10,7 @@ Rules every task-running role — dev, qa, reviewer, devops — works under. You
 
 ## Tracker commands
 
-Tracker operations are one Bash call to the plugin CLI `dma` (on `PATH` through the plugin's `bin/`; `${CLAUDE_PLUGIN_ROOT}/bin/dma` is the same program). It reads the project's `config.yml` and tracker credentials itself; your session's cwd is `${CLAUDE_PROJECT_DIR}`, so call it bare, from there, as **one simple command**: `dma issue read <ISSUE-KEY>` — no `( cd … && dma … )`, no `cd … && dma …`, no pipe after it.
+Tracker operations are one Bash call to the plugin CLI `dma` (on `PATH` through the plugin's `bin/`; `dma` is the same program). It reads the project's `config.yml` and tracker credentials itself; your session's cwd is `${CLAUDE_PROJECT_DIR}`, so call it bare, from there, as **one simple command**: `dma issue read <ISSUE-KEY>` — no `( cd … && dma … )`, no `cd … && dma …`, no pipe after it.
 
 | Command | What it does |
 |---------|--------------|
@@ -55,4 +55,4 @@ Your charter lists the further, role-specific triggers. Invocation:
 dma sentinel flag <TYPE> "<one-line problem>" --where <file:section> --reporter <your role> [--originating <ISSUE-KEY>] [--details @<abs-workspace-path>/.dma/<ISSUE-KEY>-flag.md]
 ```
 
-Creates a Task in the tracker's Sentinel queue. Async — your current task is unaffected. If the prompt issue also blocks you, additionally `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead`. Findings about the diff or task at hand go through `issue handoff`, never through a flag.
+Creates a Task in the tracker's Sentinel queue. Async — your current task is unaffected. If the prompt issue also blocks you, additionally `dma issue handoff <ISSUE-KEY> team-lead`. Findings about the diff or task at hand go through `issue handoff`, never through a flag.

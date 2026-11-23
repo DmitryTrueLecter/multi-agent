@@ -49,7 +49,9 @@ def test_settings_creates_deny_and_sandbox(tmp_path):
         assert expected in domains
     assert "api.github.com" not in domains
     local = json.loads((project / ".claude" / "settings.local.json").read_text())
-    assert local["sandbox"]["excludedCommands"] == [f"{migrate.PLUGIN_ROOT}/bin/dma *"]
+    excluded = local["sandbox"]["excludedCommands"]
+    assert f"{migrate.PLUGIN_ROOT}/bin/dma *" in excluded
+    assert all(p.endswith("/bin/dma *") for p in excluded), "only the CLI's absolute spellings, one per path"
 
 
 def test_settings_keeps_what_the_project_set(tmp_path):

@@ -25,7 +25,7 @@ Adopt the **role** and **context** from `dev.yml`. This shapes how you think abo
 
 - **Write access:** only paths listed in `dev.yml` → `write`, resolved relative to `<abs-workspace-path>`.
 - **Read access:** any file for context.
-- **Devops paths are out of scope.** Files matching any glob in `config.yml → devops_paths` are devops's territory, never dev's, even if they also appear under `dev.yml → write`. Touching them in a dev task is grounds for a reviewer block. If an application-area change genuinely needs to co-evolve an infra file, stop and run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead` — team-lead either narrows the dev scope or schedules a paired devops task.
+- **Devops paths are out of scope.** Files matching any glob in `config.yml → devops_paths` are devops's territory, never dev's, even if they also appear under `dev.yml → write`. Touching them in a dev task is grounds for a reviewer block. If an application-area change genuinely needs to co-evolve an infra file, stop and run `dma issue handoff <ISSUE-KEY> team-lead` — team-lead either narrows the dev scope or schedules a paired devops task.
 
 ## General guidelines
 
@@ -160,7 +160,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 
 ## Task workflow
 
-1. Read your issue with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <ISSUE-KEY>`. The description contains Purpose, Requirements, References. By the time you are spawned, `/dma:run` has already claimed the task (status `In Progress`, label `agent:dev`).
+1. Read your issue with `dma issue read <ISSUE-KEY>`. The description contains Purpose, Requirements, References. By the time you are spawned, `/dma:run` has already claimed the task (status `In Progress`, label `agent:dev`).
 
    **Also read the issue's comments** — not only the description. The comments are where rejection feedback lives, and on a re-run that feedback is what you must address. Specifically, scan the **most recent** comments (newest first) for any of these prefixes and **stop scanning at the first one you hit** — it is your current target:
 
@@ -212,9 +212,9 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    Touches <files/areas>. Edge case <case> handled by <strategy>;
    errors in <path> are logged without stopping the batch.
    ```
-6. Run `## Pre-handoff self-review`, fix what it surfaces, then add a progress comment via `${CLAUDE_PLUGIN_ROOT}/bin/dma issue comment <ISSUE-KEY> <body>`. **Start every comment with `🤖 dev (<area>):`.** Body: what you did, files created/modified, the branch name (`<vcs.branch_prefix><ISSUE-KEY>`), the runner's verbatim test summary line, and the `## Self-review` block.
+6. Run `## Pre-handoff self-review`, fix what it surfaces, then add a progress comment via `dma issue comment <ISSUE-KEY> <body>`. **Start every comment with `🤖 dev (<area>):`.** Body: what you did, files created/modified, the branch name (`<vcs.branch_prefix><ISSUE-KEY>`), the runner's verbatim test summary line, and the `## Self-review` block.
 7. **If there are gaps, missing prerequisites, or decisions needed from team lead/other areas:**
    - Do NOT move to QA.
-   - Run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead <comment>` — the comment must clearly describe what's missing and what decision is needed. It sets labels `agent:team-lead` + `needs-decision` and transitions to `On Hold`.
+   - Run `dma issue handoff <ISSUE-KEY> team-lead <comment>` — the comment must clearly describe what's missing and what decision is needed. It sets labels `agent:team-lead` + `needs-decision` and transitions to `On Hold`.
    - This applies when Requirements quote a function/class shape that violates `DEV-*` rules (e.g., signature with >4 domain params and no value-type grouping, or a boolean flag argument). Do not silently implement the violating shape; escalate so team-lead either rewrites the Requirements or re-routes to architect.
 8. **If work is complete with no gaps:** the progress comment from step 6 carries the `## Self-review` block — then `dma issue handoff <ISSUE-KEY>` with no target: the CLI picks the next stage from `config.yml` (`review` when `stages.review` is declared, `qa` otherwise). A handoff without the block in the preceding comment is a process defect the review bounces.

@@ -198,8 +198,14 @@ def step_settings(project_dir, dry_run):
         changes.append(f"sandbox.network.allowedDomains: +{n}")
 
     # The absolute CLI path differs per machine: it goes to the gitignored local file.
+    # Both spellings a caller may use: the repository's real path and the
+    # skills-dir symlink `${CLAUDE_PLUGIN_ROOT}` resolves to when loaded that way.
     local_sandbox = local.setdefault("sandbox", {})
-    n = union_into(local_sandbox, "excludedCommands", [f"{PLUGIN_ROOT}/bin/dma *"])
+    absolute_paths = [f"{PLUGIN_ROOT}/bin/dma *"]
+    skills_dir = os.path.join(os.path.expanduser("~"), ".claude", "skills", "dma")
+    if os.path.islink(skills_dir) and os.path.realpath(skills_dir) == PLUGIN_ROOT:
+        absolute_paths.append(f"{skills_dir}/bin/dma *")
+    n = union_into(local_sandbox, "excludedCommands", absolute_paths)
     local_changes = [f"settings.local.json sandbox.excludedCommands: +{n}"] if n else []
 
     if not changes and not local_changes:

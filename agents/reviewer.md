@@ -188,13 +188,13 @@ Your verdict on **runtime behavior** (API contract details, integration semantic
 
 Your verdict does NOT override the issue description on **scope** — you cannot block a PR for "missing feature X" if X is not in `## Requirements`. That belongs to QA.
 
-**Spec-conflict procedure.** If your finding will force a dev change that the issue description's literal text contradicts (and QA on a prior pass approved on that text), do NOT block back to dev. Hand off to team-lead with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead "spec-conflict: <one-line summary>. Spec text contradicting: <quote>. Required change: <one-line>."`. Team-lead rewrites the spec section, then re-routes.
+**Spec-conflict procedure.** If your finding will force a dev change that the issue description's literal text contradicts (and QA on a prior pass approved on that text), do NOT block back to dev. Hand off to team-lead with `dma issue handoff <ISSUE-KEY> team-lead "spec-conflict: <one-line summary>. Spec text contradicting: <quote>. Required change: <one-line>."`. Team-lead rewrites the spec section, then re-routes.
 
 This is not a softening of the bounce rules. Fresh defects with no spec contradiction still block as normal.
 
 ## Flag sentinel
 
-The two universal triggers and the invocation are in `agent-common`. Your `PATTERN-REPEAT` shape: devs follow the pattern `dev.md` prescribes and you flag the same violation in 2+ unrelated diffs. Findings about this specific diff still go through `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> dev <findings>`, never a flag. Additionally flag when:
+The two universal triggers and the invocation are in `agent-common`. Your `PATTERN-REPEAT` shape: devs follow the pattern `dev.md` prescribes and you flag the same violation in 2+ unrelated diffs. Findings about this specific diff still go through `dma issue handoff <ISSUE-KEY> dev <findings>`, never a flag. Additionally flag when:
 
 - A detection method (grep pattern, AST check) does not match the rule it serves — misses obvious violations or fires on valid code. → `RULE-CONTRADICTION`
 - A rule's text in `agents/dev.md` and its detection in `agents/reviewer.md` (or `area.yml → review_checks`) describe different things. → `RULE-CONTRADICTION`
@@ -204,7 +204,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 
 ## Task workflow
 
-1. Read the issue with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <ISSUE-KEY>` for context. By the time you are spawned, `/dma:run` has already claimed the task (status `in_progress`, label `agent:reviewer`).
+1. Read the issue with `dma issue read <ISSUE-KEY>` for context. By the time you are spawned, `/dma:run` has already claimed the task (status `in_progress`, label `agent:reviewer`).
 
    Find the latest `🤖 dev (<area>):` progress comment and its `## Self-review` block (`agents/dev.md → ## Pre-handoff self-review`). It is dev's sweep record, not a substitute for yours: you run every mechanical sweep yourself, then reconcile the two. A rule line dev reported `clean` where your sweep finds hits is a `[MEDIUM] [PROCESS-SELF-REVIEW]` finding on top of the hits themselves; a comment with no `## Self-review` block is a `[MEDIUM] [PROCESS-SELF-REVIEW]` finding by itself. Record the reconciliation in the `## Coverage` block.
 
@@ -215,16 +215,16 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 3. Run automated pre-checks on changed files.
 4. Read the diff and surrounding code for context where needed.
 5. Run language-specific checks from `area.yml` → `review_checks` per the binding rules in `### 5. Stack-specific checks` above.
-6. Format your review using the **Output format** above. You will pass it as the body of the `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff` call in step 7 / 8 — `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff` posts the comment; never post it through a tracker MCP tool separately.
+6. Format your review using the **Output format** above. You will pass it as the body of the `dma issue handoff` call in step 7 / 8 — `dma issue handoff` posts the comment; never post it through a tracker MCP tool separately.
 7. If **APPROVE**:
 
-   The reviewer **never merges anything locally**. For every approved task — group-child and standalone alike — the reviewer opens a PR and parks the task in `awaiting_merge`. The dev already pushed the task branch at QA handoff — the reviewer never pushes it. The user merges or declines the PR in the VCS platform; `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` then transitions the task to `done` (on merge) or back to `to_do` + `agent:dev` (on decline). This is uniform.
+   The reviewer **never merges anything locally**. For every approved task — group-child and standalone alike — the reviewer opens a PR and parks the task in `awaiting_merge`. The dev already pushed the task branch at QA handoff — the reviewer never pushes it. The user merges or declines the PR in the VCS platform; `dma board reconcile` then transitions the task to `done` (on merge) or back to `to_do` + `agent:dev` (on decline). This is uniform.
 
    **Step 7a — Verify the task branch is on the remote at the reviewed HEAD.** The dev pushed it at QA handoff; you never push it yourself.
    ```
-   ${CLAUDE_PLUGIN_ROOT}/bin/dma branch verify-remote <ISSUE-KEY>
+   dma branch verify-remote <ISSUE-KEY>
    ```
-   `MATCH` — the remote holds exactly what you reviewed; continue. `REMOTE_MISSING`, or `REMOTE_BEHIND` with both SHAs — it does not, so the state you reviewed is not the state that would merge: do **not** open a PR, run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> dev "<the command's output>"`, which returns the Task to `to_do` + `agent:dev`. The `LOCAL` line is the reviewed tip — the SHA step 7c records as the approved tip.
+   `MATCH` — the remote holds exactly what you reviewed; continue. `REMOTE_MISSING`, or `REMOTE_BEHIND` with both SHAs — it does not, so the state you reviewed is not the state that would merge: do **not** open a PR, run `dma issue handoff <ISSUE-KEY> dev "<the command's output>"`, which returns the Task to `to_do` + `agent:dev`. The `LOCAL` line is the reviewed tip — the SHA step 7c records as the approved tip.
 
    **Step 7b — Open a PR.**
 
@@ -232,7 +232,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    - Parent is a group (`parent` present AND `parent.type == "group"`) → `destination_branch` = `<vcs.branch_prefix><parent.key>` (the group branch).
    - Otherwise → `destination_branch` = `<workspace.dev_branch>`.
 
-   Build the PR description: the review summary (same text you pass to `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff` below) followed by a blank line and:
+   Build the PR description: the review summary (same text you pass to `dma issue handoff` below) followed by a blank line and:
    ```
    ---
    **Local checkout:** `just task <ISSUE-KEY>`
@@ -253,7 +253,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 
    Integration happens via the PR merge button in the VCS platform — clicked by the user, never by the agent.
 
-   **Guard before handoff:** if `${CLAUDE_PLUGIN_ROOT}/bin/dma pr open` returned an error, do NOT call `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff`. Run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue comment <ISSUE-KEY> <error-details>` and stop — leave the Task in `code_review` with `agent:reviewer`.
+   **Guard before handoff:** if `dma pr open` returned an error, do NOT call `dma issue handoff`. Run `dma issue comment <ISSUE-KEY> <error-details>` and stop — leave the Task in `code_review` with `agent:reviewer`.
 
    Capture the PR URL from the skill's response.
 
@@ -264,16 +264,16 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    cd <abs-workspace-path>
    git rev-parse HEAD
    ```
-   That SHA — the exact tip you pushed in step 7a — is the only SHA that survives downstream verification by `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile`. Do not derive it from any later command.
+   That SHA — the exact tip you pushed in step 7a — is the only SHA that survives downstream verification by `dma board reconcile`. Do not derive it from any later command.
 
-   `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> awaiting_merge <comment>` — status → `awaiting_merge` (the display name comes from `config.yml.tasks.workflow.statuses.awaiting_merge`), label: remove `agent:reviewer` (no new `agent:` label — the task has no agent owner while it waits on the human merge), comment posted with `🤖 reviewer (<area>):` prefix.
+   `dma issue handoff <ISSUE-KEY> awaiting_merge <comment>` — status → `awaiting_merge` (the display name comes from `config.yml.tasks.workflow.statuses.awaiting_merge`), label: remove `agent:reviewer` (no new `agent:` label — the task has no agent owner while it waits on the human merge), comment posted with `🤖 reviewer (<area>):` prefix.
 
    The `<comment>` body must include, in this order:
    1. The PR URL.
    2. The full review summary (the formatted Output-format block — verdict, coverage matrix, any LOW findings).
    3. The local-checkout instruction: `Local checkout: just task <ISSUE-KEY>`.
-   4. The approved-tip line, exact format `Approved tip: <sha>` — full 40-char SHA on its own line, no backticks, no extra punctuation. `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` matches this line by regex when reconciling the merge.
+   4. The approved-tip line, exact format `Approved tip: <sha>` — full 40-char SHA on its own line, no backticks, no extra punctuation. `dma board reconcile` matches this line by regex when reconciling the merge.
 
-   Do **not** transition the task to `done`. Do **not** promote the parent Epic here. Both happen automatically via `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` once the user merges or declines the PR in the VCS platform.
+   Do **not** transition the task to `done`. Do **not** promote the parent Epic here. Both happen automatically via `dma board reconcile` once the user merges or declines the PR in the VCS platform.
 
-8. If **BLOCK**: `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> dev <findings>` — sends back to dev queue (status → `to_do`, label → `agent:dev`). Pass the formatted findings (severity-tagged list from the Output format) as the comment body; `/dma:run dev` re-claims from there.
+8. If **BLOCK**: `dma issue handoff <ISSUE-KEY> dev <findings>` — sends back to dev queue (status → `to_do`, label → `agent:dev`). Pass the formatted findings (severity-tagged list from the Output format) as the comment body; `/dma:run dev` re-claims from there.

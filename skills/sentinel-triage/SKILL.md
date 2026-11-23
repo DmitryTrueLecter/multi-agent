@@ -11,9 +11,9 @@ Process the Sentinel flag queue: per flag, read the cited location, classify, pr
 ## Procedure
 
 1. Prime. Read every `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/patterns/*.md` and `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/task-schema.md`. A flag that matches a pattern's signature cites the pattern instead of re-deriving the analysis.
-2. List the queue: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status <S> --label sentinel-flag`, `<S>` = display name of `sentinel_inbox` from `config.yml`. Empty → print `Sentinel queue empty.` and stop. Order oldest first unless the user named flags.
+2. List the queue: `dma board list --status <S> --label sentinel-flag`, `<S>` = display name of `sentinel_inbox` from `config.yml`. Empty → print `Sentinel queue empty.` and stop. Order oldest first unless the user named flags.
 3. Per flag, in order:
-   a. `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <KEY>`. `type` = the `flag-type:<t>` label; `where`, `reporter`, `originating`, `details` = the description fields.
+   a. `dma issue read <KEY>`. `type` = the `flag-type:<t>` label; `where`, `reporter`, `originating`, `details` = the description fields.
    b. When `where` names an area, read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml`, then every `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/solutions/*.md` whose IF-condition that area meets.
    c. Read `where` — that section plus the minimum adjacent context — and its consumer: the agent prompt that applies the fragment (`${CLAUDE_PLUGIN_ROOT}/agents/sentinel/area-config-schema.md → ## Field reference` names the reader per `area.yml` field; for a prompt section, the step that applies it). Confirm the defect is still present in the current file and in the code it governs. Read nothing beyond that.
    d. Type-specific reads:
@@ -30,9 +30,9 @@ Process the Sentinel flag queue: per flag, read the cited location, classify, pr
    f. For a confirmed defect, draft the fix per the charter's `## Writing replacements` steps 1–3, then apply its checklist item by item: for each item, name the span in the draft that fails it and rewrite that span. Keep the items that changed the draft — they become the `**Checked:**` line.
 4. Print the report in the format below — headings and field labels verbatim. Before printing, re-read the format against the draft.
 5. Wait for the user. Per flag, on their word:
-   - **apply** → `Write` the rewrite, then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "applied: <one-line summary>"`.
-   - **route** → `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "<summary>" --labels agent:team-lead --description @<file>` (lands in `to_do + agent:team-lead`, the coordination queue `/dma:run` walks first), then `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "routed via <new-KEY>"`. Route when the fix needs another role — architect consultation plus `Mode: structure`, area scaffolding, cross-area cleanup.
-   - **resolve only** (obsolete / duplicate / not actionable) → `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <KEY> done "<reason>"`.
+   - **apply** → `Write` the rewrite, then `dma issue handoff <KEY> done "applied: <one-line summary>"`.
+   - **route** → `dma issue create task "<summary>" --labels agent:team-lead --description @<file>` (lands in `to_do + agent:team-lead`, the coordination queue `/dma:run` walks first), then `dma issue handoff <KEY> done "routed via <new-KEY>"`. Route when the fix needs another role — architect consultation plus `Mode: structure`, area scaffolding, cross-area cleanup.
+   - **resolve only** (obsolete / duplicate / not actionable) → `dma issue handoff <KEY> done "<reason>"`.
    - **silent, unclear, or deferred** → the flag stays in the queue.
 6. Resolved flags stay in `done`; never delete one.
 

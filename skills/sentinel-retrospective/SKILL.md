@@ -12,9 +12,9 @@ Detect recurring meta-problems from how one Epic actually played out. Scope is t
 
 1. Prime: read every `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/patterns/*.md` and `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/task-schema.md` (the comment prefixes below are defined there).
 2. Fetch the Epic and its children:
-   - `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <EPIC-KEY>` — description, status, comments;
-   - `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --parent <EPIC-KEY>` — the children;
-   - `${CLAUDE_PLUGIN_ROOT}/bin/dma issue read <CHILD-KEY>` for each child.
+   - `dma issue read <EPIC-KEY>` — description, status, comments;
+   - `dma board list --parent <EPIC-KEY>` — the children;
+   - `dma issue read <CHILD-KEY>` for each child.
 3. Per child, extract from its comments:
    - count of `🤖 qa (<area>): handoff → dev`;
    - count of `🤖 reviewer (<area>): handoff → dev`;
@@ -22,7 +22,7 @@ Detect recurring meta-problems from how one Epic actually played out. Scope is t
    - user-decline cycles (`🤖 user (decline) via PR …`);
    - the `stale-merge` label;
    - `ARCH-EPIC-SYNC` drift handoffs (`🤖 dev … handoff → team-lead (ARCH-EPIC-SYNC drift)`).
-4. Cross-reference flags: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --label sentinel-flag`, then read each flag's `Originating` field; keep those originating in this Epic's children.
+4. Cross-reference flags: `dma board list --label sentinel-flag`, then read each flag's `Originating` field; keep those originating in this Epic's children.
 5. Aggregate against the charter's `## Findings taxonomy`:
    - the same rejection reason in ≥2 children → `PATTERN-REPEAT` candidate;
    - a process incident (drift handoff, partial promote, stale-merge) with no documented recovery in the prompts → `PROMPT-INCOMPLETE`;

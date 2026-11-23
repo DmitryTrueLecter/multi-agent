@@ -16,7 +16,7 @@ Surface structural defects across the agent system in one pass. Exhaustive withi
    - all `${CLAUDE_PLUGIN_ROOT}/skills/*/SKILL.md`;
    - `${CLAUDE_PLUGIN_ROOT}/commands/run.md` and `commands/board.md`; other commands only when an entry above references one;
    - `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` and `${CLAUDE_PLUGIN_ROOT}/config.example.yml`;
-   - flag titles and `flag-type:` labels: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --label sentinel-flag` — for `PATTERN-REPEAT` candidates (the same type recurring);
+   - flag titles and `flag-type:` labels: `dma board list --label sentinel-flag` — for `PATTERN-REPEAT` candidates (the same type recurring);
    - one `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml`, only when a finding pivots on area-config shape.
 3. Run the cross-checks:
    - Every `<RULE-ID>` cited in any agent or skill is defined in its source-of-truth (`dev.md ## Code standards`, `architect.md ## Project-level invariants` / `## Process invariants`, `area.yml.review_checks`). Missing → `RULE-GHOST`.

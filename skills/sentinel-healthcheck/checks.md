@@ -67,7 +67,7 @@ No check in this stage has an auto-fix — every value here carries user-choice 
 - **HC-CFG-004** — `tasks.team_key` and `tasks.project` set.
   - Severity: CRITICAL. Detection: non-empty strings. Manual fix: set in `config.yml`.
 
-- **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `qa`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `${CLAUDE_PLUGIN_ROOT}/bin/dma sentinel flag` refuses to file — every agent's flag path is dead.
+- **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `qa`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `dma sentinel flag` refuses to file — every agent's flag path is dead.
   - Severity: CRITICAL. Detection: key presence + value non-empty.
   - Manual fix: add missing keys with chosen display names.
 
@@ -102,22 +102,22 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
 
 - **HC-CRED-001** — the tracker credentials the CLI needs are readable.
   - Severity: CRITICAL. Every tracker command (`dma issue …`, `dma board …`) reads them and fails without them. The CLI talks to the tracker over HTTP itself — it does not go through MCP — so it reads `.mcp.json` purely as a credentials file, and a fresh edit takes effect on the next command with no restart.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status <statuses.to_do>` exits 0. A failure naming `JIRA_URL` / `LINEAR_API_KEY` means the credentials are missing; `NO_BACKEND` means `tasks.provider` names a tracker the CLI has no backend for.
+  - Detection: `dma board list --status <statuses.to_do>` exits 0. A failure naming `JIRA_URL` / `LINEAR_API_KEY` means the credentials are missing; `NO_BACKEND` means `tasks.provider` names a tracker the CLI has no backend for.
   - Manual fix: for `jira`, `mcpServers.atlassian.env` in `${CLAUDE_PROJECT_DIR}/.mcp.json` needs `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`; for `linear`, `mcpServers.linear.env.LINEAR_API_KEY` (or the `LINEAR_API_KEY` environment variable). The same file still registers the MCP servers the agents use for anything outside the CLI, and *that* part does need a Claude Code restart after an edit.
 
 - **HC-CRED-002** — the VCS credentials the CLI needs are readable.
   - Severity: CRITICAL. Without them `dma board reconcile` cannot see merge decisions and `dma pr open` cannot publish a branch, so approved work sits unreconciled.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board reconcile` exits 0 (it is safe to run — with nothing in `<statuses.awaiting_merge>` it only reads). `NO_BACKEND` means the git remote is on a host with no backend.
+  - Detection: `dma board reconcile` exits 0 (it is safe to run — with nothing in `<statuses.awaiting_merge>` it only reads). `NO_BACKEND` means the git remote is on a host with no backend.
   - Manual fix: Bitbucket needs `BITBUCKET_USERNAME` and `BITBUCKET_APP_PASSWORD` in `mcpServers.atlassian.env`; GitHub needs either the `gh` CLI authenticated on PATH or `GITHUB_TOKEN` in the environment.
 
 - **HC-BOARD-001** — For each value in `tasks.workflow.statuses`: the tracker exposes that status display name.
   - Severity: WARN per missing status.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
+  - Detection: `dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
   - Manual fix: create the missing status in the tracker, or correct the display name in `config.yml`.
 
 - **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:qa`, `agent:reviewer`, `agent:devops`, `agent:team-lead`, `needs-decision`.
   - Severity: WARN per missing label.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --label <label>` per label. Exit 0 means the tracker knows it, whatever the result count; a non-zero exit naming the label means it does not.
+  - Detection: `dma board list --label <label>` per label. Exit 0 means the tracker knows it, whatever the result count; a non-zero exit naming the label means it does not.
   - Manual fix: create the missing label. On `linear` a label is created on first use by `dma issue create` / `dma issue handoff`, so a missing one there is only a warning about spelling.
 
 - **HC-BOARD-003** — For each `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/`: label `area:<area>` exists in tracker.
@@ -128,39 +128,39 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
 
 - **HC-BOARD-005** — If `provider: jira`: every transition ID in `tasks.jira.transitions` matches a real workflow transition.
   - Severity: WARN.
-  - Detection: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status <display name>` per configured status exits 0, and every id in `tasks.jira.transitions` is a non-zero integer. A wrong id surfaces the first time a handoff uses it, as `jira refused transition`.
+  - Detection: `dma board list --status <display name>` per configured status exits 0, and every id in `tasks.jira.transitions` is a non-zero integer. A wrong id surfaces the first time a handoff uses it, as `jira refused transition`.
   - Manual fix: run `/dma:sentinel-bootstrap-jira` — the workflow has changed.
   - Note: `linear` has no transition ids at all; the check is skipped there.
 
 - **HC-MIG-001** — No leftover file-based flags under `${CLAUDE_PROJECT_DIR}/.claude/sentinel-inbox/`; any legacy flag is migrated to the Sentinel queue. Covers the file→tracker cutover; once clean it is a permanent no-op.
   - Severity: WARN per leftover flag.
   - Detection: `ls ${CLAUDE_PROJECT_DIR}/.claude/sentinel-inbox/*.md 2>/dev/null` — each top-level match is an unmigrated flag. PASS when the directory is absent or holds no top-level `*.md`. SKIPPED when HC-CRED-001 failed, or (jira) `tasks.jira.transitions.sentinel_inbox` is `0` — migration cannot create issues.
-  - Auto-fix: per leftover file, parse its frontmatter (`type`, `reporter`, `where`, `originating_task`) and `## Problem` / `## Details` body, then create the flag issue as `${CLAUDE_PLUGIN_ROOT}/bin/dma sentinel flag` would — `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create task "[<TYPE>] <problem>" --labels sentinel-flag,flag-type:<type> --description @<path of a file holding the body>`. On a created key, delete the file (`git rm` if tracked, else `rm`). Emit one `↻` line per migrated flag with its new key.
-  - Manual fix: re-file each via `${CLAUDE_PLUGIN_ROOT}/bin/dma sentinel flag`, or run `/dma:sentinel healthcheck fix` once the tracker responds and (jira) the `sentinel_inbox` transition id is populated via `/dma:sentinel-bootstrap-jira`.
+  - Auto-fix: per leftover file, parse its frontmatter (`type`, `reporter`, `where`, `originating_task`) and `## Problem` / `## Details` body, then create the flag issue as `dma sentinel flag` would — `dma issue create task "[<TYPE>] <problem>" --labels sentinel-flag,flag-type:<type> --description @<path of a file holding the body>`. On a created key, delete the file (`git rm` if tracked, else `rm`). Emit one `↻` line per migrated flag with its new key.
+  - Manual fix: re-file each via `dma sentinel flag`, or run `/dma:sentinel healthcheck fix` once the tracker responds and (jira) the `sentinel_inbox` transition id is populated via `/dma:sentinel-bootstrap-jira`.
 
 ## Stage 5 — Hygiene
 
 Pure visibility; never a FAIL, never auto-fixed.
 
-- **HC-HYG-001** — Count open flags in the Sentinel queue: `${CLAUDE_PLUGIN_ROOT}/bin/dma board list --status <S> --label sentinel-flag`, where `<S>` is the display name of `sentinel_inbox` from `config.yml.tasks.workflow.statuses`. Report count; if >20, suggest triage.
+- **HC-HYG-001** — Count open flags in the Sentinel queue: `dma board list --status <S> --label sentinel-flag`, where `<S>` is the display name of `sentinel_inbox` from `config.yml.tasks.workflow.statuses`. Report count; if >20, suggest triage.
 - **HC-HYG-002** — Tasks in `on_hold` for >7 days. Detection: tracker search with status filter and updated-before predicate. List keys and last-updated dates.
 - **HC-HYG-003** — Tasks in `awaiting_merge` for >7 days. Same shape.
 - **HC-HYG-004** — Tasks in `awaiting_ops` for >7 days. Same shape.
 
 ## Stage 6 — Security floor
 
-The limits an agent cannot talk its way past live in the project's own `.claude/settings.json` (deny rules act in every permission mode, a hook cannot override them, and a plugin cannot ship them) and in the OS sandbox. `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate settings` writes both additively; these checks say when it has not been run or the project drifted.
+The limits an agent cannot talk its way past live in the project's own `.claude/settings.json` (deny rules act in every permission mode, a hook cannot override them, and a plugin cannot ship them) and in the OS sandbox. `dma migrate settings` writes both additively; these checks say when it has not been run or the project drifted.
 
 - **HC-SEC-001** — `${CLAUDE_PROJECT_DIR}/.claude/settings.json` → `permissions.deny` contains every rule `scripts/migrate.py → DENY_RULES` lists.
   - Severity: CRITICAL. Without `Read(./.mcp.json)` and the `.env` rules, any agent reads tracker and VCS credentials with one tool call.
   - Detection: parse the file; report each missing rule. A missing file fails every rule.
-  - Auto-fix: `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate settings` (additive; never removes or rewrites what the project set).
+  - Auto-fix: `dma migrate settings` (additive; never removes or rewrites what the project set).
   - Manual fix: same command, or add the rules by hand.
 
 - **HC-SEC-002** — `.claude/settings.json` → `sandbox.enabled` is `true` and `sandbox.excludedCommands` includes `dma *`.
   - Severity: CRITICAL. With the sandbox off, the deny rules are the only floor, and the docs state they are not a security boundary.
   - Detection: parse the file. `enabled` absent or `false` → FAIL; `dma *` absent → FAIL (the CLI reads credentials and runs git over SSH; sandboxed, every tracker command fails).
-  - Auto-fix: `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate settings`.
+  - Auto-fix: `dma migrate settings`.
   - Manual fix: same command.
 
 - **HC-SEC-003** — On Linux, `bwrap` and `socat` resolve on PATH.
@@ -172,7 +172,7 @@ The limits an agent cannot talk its way past live in the project's own `.claude/
 - **HC-SEC-004** — No launch recipe in `${CLAUDE_PROJECT_DIR}/.claude/dma/Justfile` uses `--permission-mode bypassPermissions`.
   - Severity: CRITICAL. The docs: the mode "offers no protection against prompt injection or unintended actions"; `auto` is its documented replacement and the interactive default since 2.1.283.
   - Detection: `grep -c 'permission-mode bypassPermissions' ${CLAUDE_PROJECT_DIR}/.claude/dma/Justfile` is `0`.
-  - Auto-fix: `${CLAUDE_PLUGIN_ROOT}/bin/dma migrate launch`.
+  - Auto-fix: `dma migrate launch`.
   - Manual fix: same command.
 
 ## Stage 7 — Worktrees

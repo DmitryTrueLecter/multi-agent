@@ -10,6 +10,6 @@ If `.claude/dma/config.yml` was just created, tell the user to fill it in — it
 
 Then put the security floor in place — deny rules and the sandbox in `.claude/settings.json`, `auto` mode in the launch recipes:
 
-`"${CLAUDE_PLUGIN_ROOT}/bin/dma" migrate all`
+`dma migrate all`
 
 Report its output. Both steps are additive and idempotent, so re-running `/dma:init` on an initialized project changes nothing it already has. On a Linux host, remind the user that the sandbox needs `bubblewrap` and `socat` installed (healthcheck HC-SEC-003).

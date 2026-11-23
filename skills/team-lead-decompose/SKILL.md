@@ -60,7 +60,7 @@ Links to spec sections, existing code to follow.
 
 ### Dependencies
 
-Pass `blocks:<KEY1>,<KEY2>` to `${CLAUDE_PLUGIN_ROOT}/bin/dma issue create` when creating issues — the skill creates the `Blocks` dependency links in one call.
+Pass `blocks:<KEY1>,<KEY2>` to `dma issue create` when creating issues — the skill creates the `Blocks` dependency links in one call.
 
 ### Linking to epic
 
@@ -98,9 +98,9 @@ Pass `--parent <EPIC-KEY>` when creating Tasks — the command links the Task to
 
    - Per workspace:
      ```
-     ${CLAUDE_PLUGIN_ROOT}/bin/dma branch create-epic <EPIC-KEY> --area <area>
+     dma branch create-epic <EPIC-KEY> --area <area>
      ```
-     `CREATED` — the branch was cut from `<workspace.dev_branch>` and is on the remote (the command verifies it landed). `EXISTS` — it was already there and was left untouched, which is what makes the recovery below safe to re-run. `PUSH_NOT_LANDED` or any other failure — stop the decomposition, post the output with `${CLAUDE_PLUGIN_ROOT}/bin/dma issue comment <EPIC-KEY> <output>`, and do not create child tasks: they would all fail on a missing epic branch.
+     `CREATED` — the branch was cut from `<workspace.dev_branch>` and is on the remote (the command verifies it landed). `EXISTS` — it was already there and was left untouched, which is what makes the recovery below safe to re-run. `PUSH_NOT_LANDED` or any other failure — stop the decomposition, post the output with `dma issue comment <EPIC-KEY> <output>`, and do not create child tasks: they would all fail on a missing epic branch.
 
    The branch name is derived from the Jira Epic KEY (e.g. `ai/AITSAI-50`) — same across all affected workspaces so any task references it unambiguously via its own `parent` field. Record the affected workspaces in the Epic description (the branch name itself is implicit from the KEY).
 
@@ -108,8 +108,8 @@ Pass `--parent <EPIC-KEY>` when creating Tasks — the command links the Task to
 
    1. Identify every affected `workspace.path` from the Epic's child Task labels (same resolution rule as the create step above).
    2. For each workspace, run the same `branch create-epic` call as in step 4 — an epic branch that already exists is reported as `EXISTS` and left untouched, so the recovery is safe to re-run.
-   3. If any child Task was already merged to `<workspace.dev_branch>` while no epic branch existed (i.e. dev silently fell back to dev-branch base — the pre-2026-05 prompt allowed this), post `${CLAUDE_PLUGIN_ROOT}/bin/dma issue comment <EPIC-KEY> "🤖 team-lead: epic branch <vcs.branch_prefix><EPIC-KEY> created retroactively after N child(ren) already merged to <dev_branch>. ARCH-EPIC-SYNC contract was not enforced for those children — the close-out integration-drift check in `dma:team-lead-epic-closeout` step 7 will catch any resulting drift."`. List the merged child keys in the comment.
-   4. Return each on-hold child citing the missing epic branch to `To Do` + `agent:dev` via `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <CHILD-KEY> dev "Epic branch <vcs.branch_prefix><EPIC-KEY> now present on <workspace.remote>. Re-run task workflow step 2."`.
+   3. If any child Task was already merged to `<workspace.dev_branch>` while no epic branch existed (i.e. dev silently fell back to dev-branch base — the pre-2026-05 prompt allowed this), post `dma issue comment <EPIC-KEY> "🤖 team-lead: epic branch <vcs.branch_prefix><EPIC-KEY> created retroactively after N child(ren) already merged to <dev_branch>. ARCH-EPIC-SYNC contract was not enforced for those children — the close-out integration-drift check in `dma:team-lead-epic-closeout` step 7 will catch any resulting drift."`. List the merged child keys in the comment.
+   4. Return each on-hold child citing the missing epic branch to `To Do` + `agent:dev` via `dma issue handoff <CHILD-KEY> dev "Epic branch <vcs.branch_prefix><EPIC-KEY> now present on <workspace.remote>. Re-run task workflow step 2."`.
 
    The retroactive comment is the audit trail — close-out (`dma:team-lead-epic-closeout` step 7) is where the drift, if any, is actually mechanically caught and resolved.
 5. **Verify the base is green per affected workspace, before decomposing.** Test rot on the base masquerades as task failures once decomposition lands — every child task that touches a rotted file pays the cost (dev hits red tests, escalates via `dev.md` step 4, triage task is filed, original task re-queues). Catch the rot once, here. For each `workspace.path` from step 4, in a subshell:
