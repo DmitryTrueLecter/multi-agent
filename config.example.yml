@@ -96,3 +96,14 @@ worktree:
   # aborts bootstrap. Runs on every worktree, so keep it minimal.
   setup_commands:
     # - pnpm install --frozen-lockfile   # Node deps (node-linker=isolated → install, not symlink)
+
+# Review as a stage of parallel read-only roles (see scripts/stages.py).
+# Absent → the legacy pipeline: dev → qa → reviewer, one agent per status.
+# Present → dev hands off to `review`; the orchestrator runs every role on the
+# same worktree, each ends with `dma review report`, and `dma review resolve`
+# applies the rule: all PASS → PR + awaiting_merge; any BOUNCE → one handoff to
+# dev with every role's section; max_rounds reached → team-lead (on_hold).
+# stages:
+#   review:
+#     roles: [spec_tests, code]
+#     max_rounds: 2

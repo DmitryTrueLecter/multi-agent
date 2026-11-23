@@ -105,6 +105,8 @@ def fence_for(marker: dict):
         return [g for g in (marker.get("write") or [])], devops_paths
     if role == "devops":
         return devops_paths, []
+    if role in ("review", "qa", "reviewer"):
+        return [], []          # read-only roles: every write is outside the fence
     return None
 
 
@@ -128,6 +130,9 @@ def decide(path: str):
     if matches_any(relative, forbidden):
         return (f"{marker['key']}: {relative} is devops territory (config.yml → devops_paths); "
                 f"dev never edits it. If the change genuinely needs it, hand the task to team-lead.")
+    if not allowed and not forbidden:
+        return (f"{marker['key']}: the {marker['role']} role reads and reports; it never edits "
+                f"{relative}. Findings go to the report, fixes go to dev.")
     if not matches_any(relative, allowed):
         scope = ", ".join(allowed) or "(empty)"
         return (f"{marker['key']}: {relative} is outside the {marker['role']} write scope "

@@ -40,6 +40,7 @@ HANDOFF_TARGETS = {
     #  target:          (status key,       new agent label or None)
     "qa":               ("qa",             "agent:qa"),
     "reviewer":         ("code_review",    "agent:reviewer"),
+    "review":           ("code_review",    "agent:review"),   # the parallel review stage (stages.review)
     "dev":              ("to_do",          "agent:dev"),
     "devops":           ("to_do",          "agent:devops"),
     "team-lead":        ("on_hold",        "agent:team-lead"),
@@ -345,7 +346,10 @@ def cmd_handoff(tracker, config, key, to_role, body):
     area = area_labels[0][len("area:"):] if area_labels else "-"
 
     if to_role is None:
+        import stages
         to_role = DEFAULT_FORWARD.get(from_role)
+        if from_role == "dev" and stages.enabled(config):
+            to_role = "review"
         if to_role is None:
             die(f"no default forward target for label agent:{from_role} — pass the target explicitly")
     if to_role not in HANDOFF_TARGETS:

@@ -10,6 +10,7 @@
     dma sentinel flag ...                         a prompt defect      — scripts/sentinel.py
     dma migrate <settings|launch|all> ...         project-local files  — scripts/migrate.py
     dma checks <KEY> ...                          area check_commands  — scripts/checks.py
+    dma review <report|resolve> ...               the review stage     — scripts/review.py
 """
 
 import sys
@@ -19,6 +20,7 @@ import checks
 import issue
 import migrate
 import pr
+import review
 import sentinel
 import task_branch
 import workspace
@@ -48,6 +50,8 @@ def main(argv):
         return migrate.main(rest)
     if group == "checks":
         return checks.main(rest)
+    if group == "review":
+        return review.main(rest)
     print(__doc__.strip(), file=sys.stderr)
     return 1
 
