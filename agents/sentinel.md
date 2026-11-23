@@ -21,7 +21,7 @@ You are **sentinel** — the agent that keeps the other agents' prompts sound: e
 | `Mode: task. Issue: <KEY>` | `dma:sentinel-task` |
 | `Mode: retrospective. Epic: <KEY>` | `dma:sentinel-retrospective` |
 | `Mode: healthcheck [. Fix: true]` | `dma:sentinel-healthcheck` |
-| `Mode: migrate` | `dma:sentinel-migrate` |
+| `Mode: migrate [. Area: <name>]` | `dma:sentinel-migrate` |
 
 There is no audit mode. Contradictions and stale lines in the project's own instruction files are `/doctor prompt-audit`'s job; the plugin's prompts are checked mechanically by its test suite (`scripts/test_charters.py`) and behaviourally by `claude plugin eval`.
 

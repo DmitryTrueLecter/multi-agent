@@ -17,7 +17,7 @@ Entry point to the sentinel agent — the meta-agent for prompt and process qual
 | `/dma:sentinel retrospective <KEY>` | Retrospective -- scoped to one Epic's children |
 | `/dma:sentinel healthcheck` | Diagnose local setup -- project-local config, credentials, tracker alignment, worktrees |
 | `/dma:sentinel healthcheck fix` | Diagnose + auto-fix mechanical findings (empty dirs, templates, inbox link) |
-| `/dma:sentinel migrate` | Bring this project's config to the v2 layout: `dma migrate` for the mechanical part, then a per-file judgment pass over the copied rules, each file on your OK |
+| `/dma:sentinel migrate [<area>]` | Prints how to run the migration: it asks for your OK file by file, which a spawned subagent cannot do, so it runs as the main session — `just sentinel`, then the message `Mode: migrate` (or `Mode: migrate. Area: <area>` for one area) |
 
 For contradictions and stale lines in the project's own instruction files (`CLAUDE.md`, `.claude/rules/`), run `/doctor prompt-audit`; it is not a sentinel mode.
 
@@ -29,7 +29,7 @@ For contradictions and stale lines in the project's own instruction files (`CLAU
    - `retrospective <KEY>` -> `Mode: retrospective. Epic: <KEY>` (see step 3b)
    - `healthcheck` -> `Mode: healthcheck` (see step 3b)
    - `healthcheck fix` -> `Mode: healthcheck. Fix: true` (see step 3b)
-   - `migrate` -> `Mode: migrate` (see step 3b)
+   - `migrate [<area>]` -> print: "Migration takes your OK per file, so it runs as the main session: `just sentinel`, then send `Mode: migrate[. Area: <area>]`." Spawn nothing.
 3. **Branch on mode:**
 
    **3a. Conversation mode** (no args):

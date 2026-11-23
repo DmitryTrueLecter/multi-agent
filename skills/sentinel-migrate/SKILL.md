@@ -8,6 +8,8 @@ user-invocable: false
 
 Finish what `dma migrate` cannot decide. The CLI moves the mechanical part — settings, launch recipe, credentials, the verbatim copy of `guidelines` into `.claude/rules/<area>.md`, the ENFORCEMENT greps that pass today into `check_commands`. This procedure decides, per area and per file, what of the old prose survives, and the default is less. Run via `/dma:sentinel migrate`, one project at a time, never scheduled.
 
+Invocation: `Mode: migrate`, optionally `Area: <name>` — then steps 3–5 run for that area alone and the report covers it alone; step 2 is project-wide either way and is a no-op once run.
+
 ## Why the default is deletion
 
 In 735 review comments of one project, one cited an area rule; the agents read the rules and bypassed them, and every line still cost attention on every task. A line survives this pass only when it (a) forbids something no hook or check catches and the code does not show, or (b) records a decision the repository cannot reveal. When unsure, delete and say so in the report: a rule that mattered comes back through a flag with its incident attached; a rule that never mattered never comes back.
