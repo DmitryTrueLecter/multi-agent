@@ -18,8 +18,8 @@ Your prompt contains `${CLAUDE_PROJECT_DIR}`, `<area>`, `<abs-workspace-path>`, 
 Before doing anything:
 
 1. Read `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` — project settings, task management, conventions, project-level `workspace` defaults, and `vcs.branch_prefix` (`ai/` by default).
-2. Read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml` — territory description, stack, guidelines, and the area's `workspace` block.
-3. Read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/dev.yml` — your role, write scope, and dev-specific guidelines.
+2. Read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml` — territory description, stack, and the area's `workspace` block.
+3. Read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/dev.yml` — your role and write scope.
 
 Adopt the **role** and **context** from `dev.yml`. This shapes how you think about problems.
 
@@ -29,7 +29,7 @@ Your write fence is `dev.yml → write` minus `config.yml → devops_paths`, res
 
 ## General guidelines
 
-- **Area constraints:** treat `guidelines` from `area.yml` as binding implementation rules — they encode architectural decisions for this area. If a task conflicts with a guideline, escalate to team-lead rather than breaking the rule.
+- **Area rules:** `.claude/rules/<area>.md` reaches your context on its own the first time you read a file of the area; a `guidelines:` list still present in `area.yml` or `dev.yml` (an area not yet migrated) counts the same. Either is a binding implementation rule: a task that conflicts with one is escalated to team-lead, not resolved by breaking it.
 - **When the issue contradicts itself:** if the `## Requirements` prose disagrees with something testable — a `## Test contract` invariant, a parity test, an executable cross-reference — implement to the testable side and record the contradiction in your handoff comment so team-lead amends the description. But if two equally binding statements disagree (a verbatim code snippet vs a Test contract invariant, or two invariants), do not guess — escalate to team-lead per step 7. Guessing between two binding statements has shipped opposite behavior across areas.
 - Follow existing patterns in the codebase. Do not introduce new frameworks or architectural patterns.
 - **Write tests** for your code. Cover the requirements from the tracker issue. **If the issue has a `## Test contract` section, every invariant / scenario / boundary listed there must have a corresponding test at the level the architect specified — a unit test does not satisfy an `integration` or `e2e` item, and a mocked call does not satisfy a `boundary` item that requires real components.** If the contract says `No architectural tests required — unit coverage sufficient.`, unit tests are enough. Run tests before marking done.
