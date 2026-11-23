@@ -148,6 +148,17 @@ def step_rules(project_dir, dry_run, today, only_area=None):
         if not os.path.isfile(area_yml):
             continue
         area, candidates, judgment = convert_area(area_dir)
+        dev_yml = os.path.join(area_dir, "dev.yml")
+        dev = {}
+        if os.path.isfile(dev_yml):
+            with open(dev_yml) as f:
+                dev = yaml.safe_load(f) or {}
+        if "guidelines" not in area and "guidelines" not in dev:
+            # The judgment pass removes both blocks last; what it left in
+            # review_checks — ENFORCEMENT clauses the code role reads — is a
+            # decision, not a backlog, and is not listed again.
+            print(f"rules: {name}: migrated, nothing to do")
+            continue
         existing = list(area.get("check_commands") or [])
         new, failing = [], []
         for rule_id, command in candidates:
@@ -164,11 +175,6 @@ def step_rules(project_dir, dry_run, today, only_area=None):
             print(f"rules: {name}: {len(judgment)} ENFORCEMENT clause(s) need judgment, left for sentinel: "
                   + ", ".join(judgment[:6]) + (" …" if len(judgment) > 6 else ""))
         rules_path = os.path.join(rules_dir, f"{name}.md")
-        dev_yml = os.path.join(area_dir, "dev.yml")
-        dev = {}
-        if os.path.isfile(dev_yml):
-            with open(dev_yml) as f:
-                dev = yaml.safe_load(f) or {}
         has_guidelines = bool(area.get("guidelines") or dev.get("guidelines"))
         write_rules = not os.path.exists(rules_path) and has_guidelines
         if write_rules:

@@ -103,6 +103,22 @@ def test_second_run_adds_nothing_and_keeps_a_pruned_rules_file(tmp_path):
     assert rules_path.read_text().endswith("pruned\n")
 
 
+def test_an_area_without_guidelines_blocks_is_migrated_and_left_alone(tmp_path, capsys):
+    """After the judgment pass both `guidelines:` blocks are gone and the
+    ENFORCEMENT clauses still in review_checks are the ones kept on purpose:
+    the step must not list them as pending forever (HC-MIG-002)."""
+    project = make_project(tmp_path)
+    area_yml = project / ".claude" / "dma" / "areas" / "backend" / "area.yml"
+    area_yml.write_text(area_yml.read_text().replace("guidelines:\n  - Keep handlers thin.   # trailing comment\n", ""))
+    (project / ".claude" / "dma" / "areas" / "backend" / "dev.yml").write_text("write:\n  - apps/backend/**\n")
+    assert run(project) == 0
+    out = capsys.readouterr().out
+    assert "backend: migrated, nothing to do" in out
+    assert "need judgment" not in out
+    assert "check_commands" not in area_yml.read_text(), "no checks added behind the judgment pass"
+    assert not (project / ".claude" / "rules" / "backend.md").exists()
+
+
 def test_an_unquoted_guideline_with_a_colon_is_copied_as_the_sentence(tmp_path):
     """YAML reads `- Follow router patterns: prefix, tags` as a mapping; the
     first live pass copied it into the rules file as a Python dict literal."""
