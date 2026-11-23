@@ -184,11 +184,17 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 4. Run the tests: `dma test <ISSUE-KEY>` (the area's `test_command`, run in your worktree outside the sandbox; the suite's database is unreachable from inside it). The pass bar is **diff-relative**, not absolute:
 
    - Suite green → proceed to step 5.
-   - Suite red on HEAD → re-run on the base resolved in step 1 (`git -C <abs-workspace-path> checkout <base>`, `dma test <ISSUE-KEY>`, `git -C <abs-workspace-path> checkout <vcs.branch_prefix><ISSUE-KEY>`). Compare the failure sets:
+   - Suite red on HEAD → re-run on the base resolved in step 1 (`dma git <ISSUE-KEY> -- checkout <base>`, `dma test <ISSUE-KEY>`, `dma git <ISSUE-KEY> -- checkout <vcs.branch_prefix><ISSUE-KEY>`). Compare the failure sets:
      - **Failure on HEAD but not on base** — your diff caused it. Fix and re-run, regardless of which file the test lives in.
      - **Failure on both HEAD and base** — pre-existing rot. Stop, escalate via step 7 with the failing test IDs and the base SHA. Do not modify those tests yourself.
    - Whenever you state a test outcome — in a comment, a handoff, or the rot escalation above — paste the runner's verbatim summary line (e.g. `Tests: 997 passed, 1 skipped, 0 failed`), not a paraphrased count. A pre-existing-rot escalation also pastes the raw failing-test list and the base SHA from both runs.
-5. **Confirm the task branch is checked out, then commit and push.** Before the first commit, run `git rev-parse --abbrev-ref HEAD` in `<abs-workspace-path>`: it must print `<vcs.branch_prefix><ISSUE-KEY>`. If it prints `HEAD` (detached) or another branch name, stop — do not commit. Run `${CLAUDE_PLUGIN_ROOT}/bin/dma issue handoff <ISSUE-KEY> team-lead` reporting that the worktree is not on the task branch, and let team-lead reconcile. On a match, commit your changes, then push the task branch to `<workspace.remote>`. Do not open a PR — the reviewer opens it (`reviewer.md` step 7b) after QA passes, so PR creation stays coupled to review approval. Commit message format:
+5. **Confirm the task branch is checked out, then commit and push.** Before the first commit, run `git -C <abs-workspace-path> rev-parse --abbrev-ref HEAD`: it must print `<vcs.branch_prefix><ISSUE-KEY>`. If it prints `HEAD` (detached) or another branch name, stop — do not commit. Run `dma issue handoff <ISSUE-KEY> team-lead` reporting that the worktree is not on the task branch, and let team-lead reconcile. On a match, write the commit message to `<abs-workspace-path>/.dma/<ISSUE-KEY>-commit.md` with the `Write` tool, then stage, commit and push through the CLI (the sandbox keeps the worktree's git index read-only for you; `agent-common` → Cwd):
+   ```
+   dma git <ISSUE-KEY> -- add -A <paths you changed>
+   dma git <ISSUE-KEY> -- commit -F .dma/<ISSUE-KEY>-commit.md
+   dma git <ISSUE-KEY> -- push <workspace.remote> <vcs.branch_prefix><ISSUE-KEY>
+   ```
+   `SIGNING_UNAVAILABLE` → hand off to team-lead naming the commit message file; the human commits. Do not open a PR — the review stage opens it on approval, so PR creation stays coupled to review. Commit message format:
    ```
    ISSUE-KEY subject line
 

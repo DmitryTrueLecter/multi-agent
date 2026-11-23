@@ -11,6 +11,7 @@
     dma migrate <settings|launch|all> ...         project-local files  — scripts/migrate.py
     dma checks <KEY> ...                          area check_commands  — scripts/checks.py
     dma test <KEY> ...                            area test_command    — scripts/testrun.py
+    dma git <KEY> -- <args> ...                   git in the worktree  — scripts/gitcmd.py
     dma review <report|resolve> ...               the review stage     — scripts/review.py
 """
 
@@ -18,6 +19,7 @@ import sys
 
 import board
 import checks
+import gitcmd
 import issue
 import migrate
 import pr
@@ -56,6 +58,8 @@ def main(argv):
         return review.main(rest)
     if group == "test":
         return testrun.main(rest)
+    if group == "git":
+        return gitcmd.main(rest)
     print(__doc__.strip(), file=sys.stderr)
     return 1
 
