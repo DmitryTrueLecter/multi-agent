@@ -15,7 +15,7 @@ Tracker operations are one Bash call to the plugin CLI `dma` (on `PATH` through 
 | Command | What it does |
 |---------|--------------|
 | `dma issue read <ISSUE-KEY>` | description, labels, parent, blockers, comments newest-first |
-| `dma issue comment <ISSUE-KEY> <body \| @file>` | a comment, without touching status or labels |
+| `dma issue comment <ISSUE-KEY> <body \| @file>` | a comment, prefixed `🤖 <role> (<area>):` from the issue's `agent:` label (`--role <r>` overrides), without touching status or labels |
 | `dma issue handoff <ISSUE-KEY> [to-role] [body \| @file]` | swap the `agent:` label, transition, post the comment with the `🤖 <role> (<area>):` prefix |
 | `dma test <ISSUE-KEY> [-- <args>]` | the area's `test_command` in your worktree, outside the sandbox (the suite talks TCP to the task's database, which the sandbox proxy cannot carry) |
 | `dma checks <ISSUE-KEY>` | the area's `check_commands` in your worktree, the same set the handoff gate runs |

@@ -2,7 +2,7 @@
 
     dma issue read    <KEY>                          one issue, with its comments
     dma issue claim   <KEY> | --role <r> | --any     take it, or take the next one in a queue
-    dma issue comment <KEY> <body | ->               a comment ('-' = body from stdin)
+    dma issue comment <KEY> <body | -> [--role <r>]  a comment, prefixed `🤖 <role> (<area>): ` ('-' = body from stdin)
     dma issue handoff <KEY> [to-role] [body | ->     label + status + comment, in one step
     dma issue create  <task|group> <summary> ...     a new issue, optionally linked
     dma issue label   <KEY> [--add a,b] [--remove c] labels only, status untouched
@@ -341,8 +341,24 @@ def cmd_label(tracker, config, key, argv):
         print(f"added: {', '.join(l for l in added if l not in current)}")
 
 
-def cmd_comment(tracker, config, key, body):
-    tracker.add_comment(key, read_body(body))
+def role_prefix(issue, role=None):
+    """`🤖 <role> (<area>): ` — the marker every reader of a task's comments keys
+    on (dev's rejection scan, the retrospective, the review resolve). The role is
+    the current assignee from the `agent:` label unless the caller says otherwise."""
+    labels = issue["labels"]
+    if role is None:
+        agent_labels = [l for l in labels if l.startswith("agent:")]
+        role = agent_labels[0][len("agent:"):] if agent_labels else "agent"
+    area_labels = [l for l in labels if l.startswith("area:")]
+    area = area_labels[0][len("area:"):] if area_labels else "-"
+    return f"🤖 {role} ({area}): "
+
+
+def cmd_comment(tracker, config, key, body, role=None):
+    text = read_body(body)
+    if not text.startswith("🤖"):
+        text = role_prefix(tracker.read(key), role) + text
+    tracker.add_comment(key, text)
     print(f"COMMENTED {key}")
 
 
@@ -449,9 +465,13 @@ def main(argv):
         elif command == "label":
             cmd_label(tracker, config, key, rest)
         elif command == "comment":
+            # comment <KEY> <body> [--role <r>]: the prefix names the assignee unless told otherwise
+            role = None
+            if len(rest) == 3 and rest[1] == "--role":
+                role, rest = rest[2], rest[:1]
             if len(rest) != 1:
-                die("usage: dma issue comment <KEY> <body | - | @file>")
-            cmd_comment(tracker, config, key, rest[0])
+                die("usage: dma issue comment <KEY> <body | - | @file> [--role <role>]")
+            cmd_comment(tracker, config, key, rest[0], role)
         elif command == "handoff":
             # handoff <KEY>                → default target, default body
             # handoff <KEY> <to-role>      → explicit target

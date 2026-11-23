@@ -212,7 +212,7 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    Touches <files/areas>. Edge case <case> handled by <strategy>;
    errors in <path> are logged without stopping the batch.
    ```
-6. Run `## Pre-handoff self-review`, fix what it surfaces, then add a progress comment via `dma issue comment <ISSUE-KEY> <body>`. **Start every comment with `🤖 dev (<area>):`.** Body: what you did, files created/modified, the branch name (`<vcs.branch_prefix><ISSUE-KEY>`), the runner's verbatim test summary line, and the `## Self-review` block.
+6. Run `## Pre-handoff self-review`, fix what it surfaces, then add a progress comment via `dma issue comment <ISSUE-KEY> @<abs-workspace-path>/.dma/<ISSUE-KEY>-comment.md` (the CLI prefixes it `🤖 dev (<area>):`). Body: what you did, files created/modified, the branch name (`<vcs.branch_prefix><ISSUE-KEY>`), the runner's verbatim test summary line, and the `## Self-review` block.
 7. **If there are gaps, missing prerequisites, or decisions needed from team lead/other areas:**
    - Do not hand off to the next stage.
    - Run `dma issue handoff <ISSUE-KEY> team-lead <comment>` — the comment must clearly describe what's missing and what decision is needed. It sets labels `agent:team-lead` + `needs-decision` and transitions to `On Hold`.

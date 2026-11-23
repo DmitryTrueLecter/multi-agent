@@ -143,7 +143,7 @@ def test_comment_posts_the_body_verbatim(dma, jira):
 def test_comment_from_stdin_keeps_line_breaks(dma, jira):
     result = dma("comment", "T-1", "-", stdin="line1\nline2\n")
     assert result.returncode == 0, result.stderr
-    assert jira.comments_of("T-1")[-1] == "line1\nline2"
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): line1\nline2"
 
 
 def test_comment_does_not_change_status_or_labels(dma, jira):
@@ -188,6 +188,22 @@ def test_handoff_body_from_stdin(dma, jira):
     result = dma("handoff", "T-1", "qa", "-", stdin="line1\nline2\n")
     assert result.returncode == 0, result.stderr
     assert jira.comments_of("T-1")[-1].endswith("line1\nline2")
+
+
+def test_comment_is_prefixed_with_the_assignee_role_and_area(dma, jira):
+    """The `🤖 <role> (<area>):` marker is what dev's rejection scan and the
+    retrospective key on; one eval run in three forgot it when the charter asked
+    for it, so the CLI owns it."""
+    result = dma("comment", "T-1", "tests added for X")
+    assert result.returncode == 0, result.stderr
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): tests added for X"
+
+
+def test_comment_role_can_be_overridden_and_an_existing_prefix_is_kept(dma, jira):
+    dma("comment", "T-1", "needs a decision", "--role", "team-lead")
+    assert jira.comments_of("T-1")[-1] == "🤖 team-lead (backend): needs a decision"
+    dma("comment", "T-1", "🤖 user (decline) via PR 1: nope")
+    assert jira.comments_of("T-1")[-1] == "🤖 user (decline) via PR 1: nope"
 
 
 def test_comment_and_handoff_bodies_can_come_from_a_file(dma, jira, project):
