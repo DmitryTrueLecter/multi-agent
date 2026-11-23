@@ -6,7 +6,7 @@ user-invocable: false
 
 # Sentinel retrospective
 
-Detect recurring meta-problems from how one Epic actually played out. Scope is the Epic and its children; the broader system belongs to full-audit. Run manually via `/dma:sentinel retrospective <EPIC-KEY>`. The output is evidence, never a prompt edit.
+Detect recurring meta-problems from how one Epic actually played out. Scope is the Epic and its children; a finding about the broader system is filed as a flag for triage. Run manually via `/dma:sentinel retrospective <EPIC-KEY>`. The output is evidence, never a prompt edit.
 
 ## Procedure
 

@@ -1,0 +1,51 @@
+---
+name: sentinel-migrate
+description: "Sentinel migrate procedure: bring one project's dma config to the v2 layout with judgment — `dma migrate` for the mechanical part, then per area decide what of the copied rules and ENFORCEMENT clauses stays as a check, stays as a rule, or goes; one file at a time, each on the user's OK. Invoked by the sentinel agent on `Mode: migrate`."
+user-invocable: false
+---
+
+# Sentinel migrate
+
+Finish what `dma migrate` cannot decide. The CLI moves the mechanical part — settings, launch recipe, credentials, the verbatim copy of `guidelines` into `.claude/rules/<area>.md`, the ENFORCEMENT greps that pass today into `check_commands`. This procedure decides, per area and per file, what of the old prose survives, and the default is less. Run via `/dma:sentinel migrate`, one project at a time, never scheduled.
+
+## Why the default is deletion
+
+In 735 review comments of one project, one cited an area rule; the agents read the rules and bypassed them, and every line still cost attention on every task. A line survives this pass only when it (a) forbids something no hook or check catches and the code does not show, or (b) records a decision the repository cannot reveal. When unsure, delete and say so in the report: a rule that mattered comes back through a flag with its incident attached; a rule that never mattered never comes back.
+
+## Procedure
+
+1. Prime: `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/area-config-schema.md` (fields and their readers) and `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/agent-roles.md → ## Settled decisions`.
+2. **Mechanical part.** `dma migrate all --dry-run`; print its output verbatim. On the user's OK, `dma migrate all` and print what changed. Additive and idempotent: a migrated project prints `nothing to do` per step and this step is done. The `rules: <area>: N ENFORCEMENT clause(s) need judgment` lines are step 4's input.
+3. **Rules file, per area.** Read `.claude/rules/<area>.md` (the verbatim copy) and the code its `paths:` cover, enough to see what the files already show. Classify every entry:
+   - **keep** — a prohibition or a concrete threshold the code does not show and no grep can catch; the reason names why a grep cannot.
+   - **convert** — a prescription whose violation a grep finds → a `check_commands` entry (`"# <ID>\n! ( <grep> )"`), run from the project root and passing on the current checkout; the prose line goes.
+   - **delete** — the code under `paths:` already shows the pattern; a sibling entry states the same action; the entry explains how a mechanism works; the mechanism is gone.
+   Print the area's table — entry, class, reason, destination — then wait for the OK on that file. On OK: `Write` the file with the kept entries, each through the charter's `## Writing replacements`; drop the `Migrated verbatim` header. Nothing kept → delete the file. An empty result is the expected outcome for most areas.
+4. **ENFORCEMENT clauses left for judgment, per area.** Each "read each hit" clause in `area.yml → review_checks` becomes a `check_commands` entry when a sharper pattern or an exclusion path narrows the hits to violations; stays in `review_checks` for the `code` role when reading the hit is the only way to tell; is deleted when what it guards is gone. Same table, same OK, `Write` `area.yml`.
+5. **Write fence covers the tests, per area.** The test path `area.yml → test_command` names must match a `dev.yml → write` glob (HC-AREA-004); otherwise the write hook denies the dev its own tests. Propose the glob, OK, `Write`.
+6. **Checks run clean.** Every `check_commands` entry added in steps 3–4 runs from the project root and exits 0 (`( cd ${CLAUDE_PROJECT_DIR} && <command> )`). A failing one is either a real violation in the code — report it with the first hit, do not add the check — or a pattern too broad — narrow it or drop it.
+7. Print the report. Resolve nothing in the tracker; this mode files no flags.
+
+## Report format
+
+```markdown
+## Sentinel migrate — <YYYY-MM-DD>
+
+**Project:** ${CLAUDE_PROJECT_DIR}
+**Areas:** <comma-separated names>
+
+### Mechanical
+<`dma migrate all` output, or `nothing to do`>
+
+### <area>
+| Entry | Class | Reason | Destination |
+|---|---|---|---|
+| <first words of the entry …> | keep / convert / delete | <one line> | rules/<area>.md / check_commands / — |
+
+ENFORCEMENT left for judgment: <N> → checks <n>, review_checks <n>, deleted <n>
+Write fence: <ok | added `<glob>`>
+Written: <files, or `pending OK`>
+
+### Summary
+Entries: <kept> kept, <converted> converted, <deleted> deleted. Checks added: <n>, all passing. Files written: <n>. Pending OK: <files>.
+```

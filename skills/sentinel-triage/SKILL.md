@@ -17,7 +17,7 @@ Process the Sentinel flag queue: per flag, read the cited location, classify, pr
    b. When `where` names an area, read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml`, then every `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/solutions/*.md` whose IF-condition that area meets.
    c. Read `where` — that section plus the minimum adjacent context — and its consumer: the agent prompt that applies the fragment (`${CLAUDE_PLUGIN_ROOT}/agents/sentinel/area-config-schema.md → ## Field reference` names the reader per `area.yml` field; for a prompt section, the step that applies it). Confirm the defect is still present in the current file and in the code it governs. Read nothing beyond that.
    d. Type-specific reads:
-      - `RULE-CONTRADICTION` → the paired enforcement: the detection block in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`, or the `review_checks` entry in `areas/<area>/area.yml`.
+      - `RULE-CONTRADICTION` → the paired enforcement: the `check_commands` or `review_checks` entry in `areas/<area>/area.yml`, or the sweep in `${CLAUDE_PLUGIN_ROOT}/agents/code.md` (`agents/reviewer.md` on the legacy pipeline).
       - `ARCH-ROLE-GAP` / `ARCH-ROLE-OVERLAP` → the one or two agent files the flag implicates, plus `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/agent-roles.md`.
       - `ENV-FRICTION` → `${CLAUDE_PLUGIN_ROOT}/hooks/` and `${CLAUDE_PROJECT_DIR}/.claude/settings*.json` for the rule blocking the prescribed command.
       - A flag touching labels, statuses, or queues → `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/status-invariants.md`.
@@ -27,7 +27,7 @@ Process the Sentinel flag queue: per flag, read the cited location, classify, pr
       - **Obsolete** — the fragment was rewritten, the governed code removed, or the mechanism replaced. Cite what resolved it (file:line or commit).
       - **Duplicate** — another queued flag covers it. Cite its key.
       - **Not actionable** — no defect described, or `where` is wrong. Explain why.
-   f. For a confirmed defect, draft the fix per the charter's `## Writing replacements` steps 1–3, then apply its checklist item by item: for each item, name the span in the draft that fails it and rewrite that span. Keep the items that changed the draft — they become the `**Checked:**` line.
+   f. For a confirmed defect, draft the fix per the charter's `## Writing replacements` steps 1–3 — deletion first: a span a hook, a check or the CLI already covers, or one the code shows, goes (`(deleted — <where its action now lives>)`), and only a criterion neither can carry stays as text. Then apply the checklist item by item: for each item, name the span in the draft that fails it and rewrite that span. Keep the items that changed the draft — they become the `**Checked:**` line.
 4. Print the report in the format below — headings and field labels verbatim. Before printing, re-read the format against the draft.
 5. Wait for the user. Per flag, on their word:
    - **apply** → `Write` the rewrite, then `dma issue handoff <KEY> done "applied: <one-line summary>"`.

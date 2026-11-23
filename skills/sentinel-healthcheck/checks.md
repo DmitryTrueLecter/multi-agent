@@ -96,6 +96,18 @@ For each subdirectory `<area>` under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/`.
 - **HC-AREA-003** — `qa.yml` exists for the area.
   - Severity: WARN. Manual fix: decide whether QA is enforced; if yes, route through architect.
 
+- **HC-AREA-004** — `dev.yml → write` covers the tests the area runs: the test path `area.yml → test_command` names (its last path argument, e.g. `tests/integration/apps/api` in `… pytest tests/integration/apps/api`) matches at least one `write` glob. Without it the write hook denies the dev its own tests and every test task escalates to team-lead.
+  - Severity: WARN. Detection: take the last argument of `test_command` that looks like a path (contains `/` or ends in `.py`, `.ts`, `.spec.*`), and fnmatch it and its parent directories against each `write` glob. SKIPPED when `test_command` names no path (the runner picks tests up by convention).
+  - Manual fix: add the glob to `dev.yml → write` (sentinel `Mode: migrate` step 5 proposes it).
+
+- **HC-MIG-002** — The mechanical v2 migration has run: `dma migrate all --dry-run` prints `nothing to do` for every step.
+  - Severity: WARN. Detection: run the command, read its output; any step listing a pending change fails the check with that step's name.
+  - Auto-fix: none — `dma migrate all` runs inside sentinel `Mode: migrate`, where its output opens the judgment pass. Manual fix: `/dma:sentinel migrate`.
+
+- **HC-MIG-003** — Every `${CLAUDE_PROJECT_DIR}/.claude/rules/<area>.md` has been through the judgment pass: none still opens with the `Migrated verbatim from` header `dma migrate rules` writes.
+  - Severity: WARN per file. Detection: `grep -l "Migrated verbatim from" ${CLAUDE_PROJECT_DIR}/.claude/rules/*.md`. PASS when the directory is absent.
+  - Auto-fix: none. Manual fix: `/dma:sentinel migrate` (step 3).
+
 ## Stage 4 — Live integration
 
 Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in this stage except HC-MIG-001 (the one-time flag migration) — other tracker mutations require admin-only API and user-choice naming.

@@ -1,10 +1,10 @@
 # Sentinel reference
 
-Files the sentinel agent reads on demand. The agent's charter is `agents/sentinel.md`; each mode's procedure is a skill under `skills/sentinel-<mode>/SKILL.md` (triage, consultation, structure, task, full-audit, retrospective, healthcheck) and names which of these files to read and when.
+Files the sentinel agent reads on demand. The agent's charter is `agents/sentinel.md`; each mode's procedure is a skill under `skills/sentinel-<mode>/SKILL.md` (triage, consultation, structure, task, retrospective, healthcheck, migrate) and names which of these files to read and when.
 
 | File | What it holds | Read when |
 |---|---|---|
-| `patterns/*.md` | One recurring problem shape per file: signature, observed instances, triage rule. Stack-agnostic. | Priming step of triage, consultation, full-audit, retrospective. |
+| `patterns/*.md` | One recurring problem shape per file: signature, observed instances, triage rule. Stack-agnostic. | Priming step of triage, consultation, retrospective. |
 | `solutions/*.md` | Conditional recommendations: an IF-condition on an area's properties, a THEN-recommendation. | A flag names an area; apply those whose condition the area meets. |
 | `task-schema.md` | Issue description blocks, comment blocks, who writes and reads each at which stage. | Priming; any flag about a description section, a handoff comment, or who-reads-what. |
 | `area-config-schema.md` | Canonical schema of `areas/<area>/area.yml` and role overlays: fields, readers, what goes where. | Flags about area-config gaps; structure and task gates; architect proposals adding fields. |
