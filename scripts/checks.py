@@ -1,6 +1,7 @@
 """dma checks — the area's deterministic checks, run in a task's worktree.
 
     dma checks <KEY> [--area <area>] [--workspace <path>]
+    dma checks --area <area>                 the same set against the project root (no task)
 
 `area.yml → check_commands` is a list of shell commands (greps, linters,
 architecture contracts) that must all exit 0 before dev's work leaves the
@@ -65,6 +66,17 @@ def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr)
         return 1
+    if argv[0] == "--area":
+        # `dma checks --area <name>`: the area's commands against the project
+        # root itself — what sentinel's migrate pass and a human run; no task.
+        if len(argv) != 2:
+            print("usage: dma checks --area <name>", file=sys.stderr)
+            return 1
+        commands = load_check_commands(argv[1])
+        if not commands:
+            print(f"no check_commands for area {argv[1]}")
+            return 0
+        return 0 if report(run(commands, issue.PROJECT_DIR)) else CHECKS_FAILED
     key, rest = argv[0], argv[1:]
     options = dict(zip(rest[::2], rest[1::2]))
     area = options.get("--area")

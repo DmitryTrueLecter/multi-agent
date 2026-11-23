@@ -107,6 +107,18 @@ def test_checks_passes_when_all_commands_pass(dma, project):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_checks_area_only_runs_against_the_project_root(dma, project):
+    """Sentinel's migrate pass and a human verify an area's checks without a
+    task; the commands run where the config lives."""
+    area_yml(project, ["test -f ok.txt"])
+    (project / "ok.txt").write_text("")
+    assert dma("checks", "--area", "backend").returncode == 0
+    (project / "ok.txt").unlink()
+    result = dma("checks", "--area", "backend")
+    assert result.returncode == 5
+    assert "test -f ok.txt" in result.stdout + result.stderr
+
+
 def test_checks_with_none_declared_is_a_no_op(dma, project):
     area_yml(project, None)
     worktree(project)
