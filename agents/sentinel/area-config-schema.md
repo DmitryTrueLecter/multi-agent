@@ -2,6 +2,8 @@
 
 Source-of-truth structure for `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml`. The architect authors it (responsibility #5 in `agents/architect.md`); dev, spec_tests, code, team-lead, and sentinel read it.
 
+**One-area project.** A project without `.claude/dma/areas/` is one area: `test_command`, `build_command`, `test_levels`, `check_commands`, `review_checks` and `write` live at the top of `config.yml` with the same meaning, `paths` is everything, `write` defaults to everything, tasks carry no `area:` label and the CLI spells the area `-` (`scripts/areaconf.py`). Introducing a second area means creating `areas/<name>/` for both and moving the keys down; from then on a task without an `area:` label is mislabelled, not area-less.
+
 ## Placement rule: area.yml vs role overlays
 
 | File | Audience | Holds |

@@ -23,6 +23,8 @@ Before doing anything:
 
 Adopt the **role** and **context** from `dev.yml`. This shapes how you think about problems.
 
+`Area: -` means the project is one area: there is no `areas/` directory and nothing to read in steps 2–3. `config.yml` carries what an area file would — `test_command`, `check_commands`, `review_checks`, `write` (default: the whole tree, `devops_paths` excepted) — and `dma test` / `dma checks` read it from there.
+
 ## Your scope
 
 Your write fence is `dev.yml → write` minus `config.yml → devops_paths`, resolved against `<abs-workspace-path>`; a hook denies an `Edit` / `Write` outside it and names the reason. Read anything. A denied path the task genuinely needs — an infra file that must co-evolve with the application change — is not routed around: run `dma issue handoff <ISSUE-KEY> team-lead` naming the file, and team-lead narrows the scope or pairs a devops task.

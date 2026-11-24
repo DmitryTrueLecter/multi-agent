@@ -19,14 +19,10 @@ import issue
 
 
 def load_test_command(area):
-    if not area:
-        return None
-    area_yml = os.path.join(issue.PROJECT_DIR, ".claude", "dma", "areas", area, "area.yml")
-    if not os.path.exists(area_yml):
-        return None
-    import yaml
-    with open(area_yml) as f:
-        return (yaml.safe_load(f) or {}).get("test_command")
+    """The area's `test_command`; for a one-area project (no `areas/`), the
+    top-level `test_command` of config.yml (scripts/areaconf.py)."""
+    import areaconf
+    return areaconf.test_command(area)
 
 
 def main(argv):

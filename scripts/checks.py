@@ -25,14 +25,10 @@ CHECKS_FAILED = 5
 
 
 def load_check_commands(area):
-    if not area:
-        return []
-    area_yml = os.path.join(issue.PROJECT_DIR, ".claude", "dma", "areas", area, "area.yml")
-    if not os.path.exists(area_yml):
-        return []
-    import yaml
-    with open(area_yml) as f:
-        return list((yaml.safe_load(f) or {}).get("check_commands") or [])
+    """The area's `check_commands`; for a one-area project (no `areas/`), the
+    top-level `check_commands` of config.yml (scripts/areaconf.py)."""
+    import areaconf
+    return areaconf.check_commands(area)
 
 
 def run(commands, workspace):

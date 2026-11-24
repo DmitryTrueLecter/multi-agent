@@ -72,8 +72,8 @@ No check in this stage has an auto-fix — every value here carries user-choice 
   - Severity: WARN. Detection: per present key, integer non-zero (0 means "resolve", not an error — report it as INFO).
   - Manual fix: delete the key to resolve at run time, or pin the real id (`/dma:sentinel-bootstrap-jira` lists them).
 
-- **HC-CFG-008** — At least one area under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/` with both `area.yml` and `dev.yml`.
-  - Severity: CRITICAL. Detection: glob + file presence. Manual fix: route through architect.
+- **HC-CFG-008** — The project declares its area(s): either `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/` directories, each with `area.yml` and `dev.yml`, or no `areas/` directory at all and a top-level `test_command` in `config.yml` (the one-area project, `scripts/areaconf.py`).
+  - Severity: CRITICAL. Detection: `areas/` present → every subdirectory has both files; absent → `test_command` is a non-empty string. Manual fix: route through architect, or add `test_command` for a one-area project.
 
 - **HC-CFG-009** — (WARN) `devops_paths` declared as a non-empty list.
   - Severity: WARN. Detection: key presence + list non-empty. Manual fix: add the list to `config.yml`.
@@ -82,7 +82,7 @@ If HC-CFG-003 fails, mark every tracker-side check downstream `– SKIPPED — H
 
 ## Stage 3 — Area config schema
 
-For each subdirectory `<area>` under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/`. No auto-fix — schema population is architect's responsibility.
+For each subdirectory `<area>` under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/`. No auto-fix — schema population is architect's responsibility. A one-area project (no `areas/`) skips HC-AREA-001…003; HC-AREA-004 then reads `test_command` and `write` from `config.yml`.
 
 - **HC-AREA-001** — `area.yml` parses and has required fields per `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/area-config-schema.md`: `name`, `display_name`, `paths`, `test_command`, `test_levels`.
   - Severity: WARN. Manual fix: route through architect.
@@ -129,7 +129,7 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
   - Detection: `dma board list --label <label>` per label. Exit 0 means the tracker knows it, whatever the result count; a non-zero exit naming the label means it does not.
   - Manual fix: create the missing label. On `linear` a label is created on first use by `dma issue create` / `dma issue handoff`, so a missing one there is only a warning about spelling.
 
-- **HC-BOARD-003** — For each `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/`: label `area:<area>` exists in tracker.
+- **HC-BOARD-003** — For each `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/`: label `area:<area>` exists in tracker. SKIPPED for a one-area project (no `areas/`, no area labels).
   - Severity: WARN. Detection: as HC-BOARD-002. Manual fix: create label.
 
 - **HC-BOARD-004** — If `devops_paths` non-empty: label `area:devops` exists.

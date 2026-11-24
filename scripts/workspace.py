@@ -94,13 +94,10 @@ def write_task_marker(path, key, area, role):
     """What the write-scope hook needs to fence this worktree, resolved once here
     so the hook stays stdlib-only: the role, and the globs that bound it. Lives in
     git's private per-worktree directory (see worktree.private_path)."""
+    import areaconf
+
     config = issue.load_config()
-    write = []
-    if area:
-        dev_yml = os.path.join(issue.PROJECT_DIR, ".claude", "dma", "areas", area, "dev.yml")
-        if os.path.exists(dev_yml):
-            with open(dev_yml) as f:
-                write = list((yaml.safe_load(f) or {}).get("write") or [])
+    write = areaconf.write_globs(area)     # everything for a one-area project, nothing for an unknown area
     marker = {
         "key": key,
         "area": area,

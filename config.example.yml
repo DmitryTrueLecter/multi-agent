@@ -42,6 +42,18 @@ tasks:
   #   transitions:
   #     done: 41
 
+# One-area project: no `.claude/dma/areas/` directory, tasks carry no `area:`
+# label, and the keys an area.yml / dev.yml would hold live here instead.
+# Everything is optional; `write` defaults to the whole tree (devops_paths
+# excepted), `paths` to everything.
+# test_command: just test
+# check_commands:
+#   - "! ( grep -rn 'print(' src/ --include='*.py' )"
+# review_checks: []
+# write:
+#   - "src/**"
+#   - "tests/**"
+
 # Project-level path fence for the devops agent.
 # Globs are resolved relative to project root. Files matching any glob below
 # are devops's write scope; the write hook keeps dev out of them.

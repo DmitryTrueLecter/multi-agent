@@ -225,7 +225,7 @@ Every mode runs its stages through these steps; the mode decides only what happe
 
 3. If no tasks found, report why and stop.
 
-4. Determine area from `area:` label on the issue (e.g. `area:ai` → area is `ai`).
+4. Determine area from `area:` label on the issue (e.g. `area:ai` → area is `ai`). No label → area is `-`: in a project without `.claude/dma/areas/` that is the one-area case and every spawn below carries `Area: -`; in a project with areas it is a mislabelled task — the write fence stays closed and the dev escalates, so fix the label first.
 
 5. Verify blocked-by issues are all `done` — the `blocked by:` line of the `issue read` output lists each blocker with its status. If any is unfinished, report and stop. (Queue addressing in step 2 has already applied this filter.)
 

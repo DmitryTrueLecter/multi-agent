@@ -322,6 +322,20 @@ def test_prepare_with_only_a_key_uses_the_epic_as_base(jira_project):
     assert "BASE=ai/T-9" in out, "the parent group is the base branch"
 
 
+def test_a_one_area_project_opens_the_whole_tree_to_dev(jira_project):
+    """No `areas/` and no `area:` label: the project is one area, and the
+    marker's write fence is everything (devops_paths still excluded by the hook)."""
+    project, jira = jira_project
+    jira.add_issue("T-1", "In Progress", labels=["agent:dev"])
+
+    rc, out = dma("prepare", "T-1")
+    assert rc == 0, out
+    worktree = out.split("workspace: ", 1)[1].splitlines()[0].strip()
+    marker = json.loads(open(git(worktree, "rev-parse", "--absolute-git-dir") + "/dma-task.json").read())
+    assert marker["area"] is None and marker["role"] == "dev"
+    assert marker["write"] == ["**"]
+
+
 def test_prepare_with_only_a_key_records_the_role_for_the_write_fence(jira_project):
     """The first live cycle ran with `"role": null` in the marker, so the write
     hook fenced nothing: the role read from the issue was dropped on the way to

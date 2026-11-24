@@ -120,6 +120,19 @@ def test_checks_area_only_runs_against_the_project_root(dma, project):
     assert "test -f ok.txt" in result.stdout + result.stderr
 
 
+def test_a_one_area_project_keeps_its_checks_at_the_top_of_config(dma, project):
+    """No `areas/` directory: the project is one area and `check_commands`
+    lives in config.yml; `--area -` is how the CLI spells "no area"."""
+    import shutil
+    shutil.rmtree(project / ".claude" / "dma" / "areas")
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text(config.read_text() + "check_commands:\n  - 'test -f ok.txt'\n")
+    (project / "ok.txt").write_text("")
+    assert dma("checks", "--area", "-").returncode == 0
+    (project / "ok.txt").unlink()
+    assert dma("checks", "--area", "-").returncode == 5
+
+
 def test_checks_with_none_declared_is_a_no_op(dma, project):
     area_yml(project, None)
     worktree(project)

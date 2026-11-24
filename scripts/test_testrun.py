@@ -45,6 +45,16 @@ def test_reports_a_failing_suite_with_its_exit_code(project):
     assert "TESTS_FAILED" in result.stderr
 
 
+def test_a_one_area_project_runs_the_top_level_test_command(project):
+    import shutil
+    shutil.rmtree(project / ".claude" / "dma" / "areas")
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text(config.read_text() + 'test_command: "cat marker.txt"\n')
+    result = dma(project, "T-1", "--area", "-")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "here" in result.stdout
+
+
 def test_refuses_an_area_without_a_test_command(project):
     (project / ".claude" / "dma" / "areas" / "backend" / "area.yml").write_text("name: backend\n")
     result = dma(project, "T-1", "--area", "backend")
