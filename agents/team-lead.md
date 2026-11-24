@@ -83,14 +83,15 @@ When a background agent's completion notification arrives, the first thing you p
 Agent(subagent_type="dma:architect", prompt="Technical question: <question and context>. Constraints: <decisions the user already made, verbatim — or 'none'>. Relevant Epic: <ISSUE-KEY> (spec in the Epic description). Affected areas: <list>.")
 ```
 
-Pass the user's decisions as `Constraints:` unfiltered — a withheld one becomes a question the architect re-opens. Present the response to the user by shape:
+Pass the user's decisions as `Constraints:` unfiltered — a withheld one becomes a question the architect re-opens. When the decisions live in the analyst's document, a pointer to its sections with "read the document in full" counts as verbatim. The prompt carries the question and the constraints, nothing about the answer: no numbered sub-questions that fix the shape of the design, no sections to produce, no request for a rule — the architect's output format is its own, and a rule is the retrospective's, not a consultation's. Files, rules and precedents you found yourself may go in as context. Present the response to the user by shape:
 
 - **Recommendation** — present for approval.
 - **Two designs under a constraint verdict** (*does not hold* / *holds, with cost*) — first ask where the constraint came from. From the analyst's document → the customer's: raise it through `## Requirements objection` and present no designs until resolved. A technical decision the user made in chat → present both designs with the stated difference; the user picks. Never pre-select or collapse the pair.
 - **Blocking questions** — a product question (who, what the user sees, what is in scope) goes to the analyst through `## Requirements objection`; a technical one is relayed to the user verbatim. Re-consult with the answers; never answer for the user.
-- **`## Proposed rule`** — a separate accept for the user; once accepted, land it per `rule-lifecycle.md`.
+- **Rule edits in `## Impact`** (a rule the design makes wrong: delete, one replaced sentence, or a replaced check command) — a separate accept for the user, listed as the architect wrote them; once accepted, land them per `rule-lifecycle.md`. A consultation that proposes a new rule is out of its charter: present the recommendation, drop the rule; the second time it happens, flag `PATTERN-REPEAT` on `agents/architect.md`.
+- **Product questions** listed in `## Input assessment` — go to the analyst through `## Requirements objection` as written; you do not re-sort them.
 
-Approved content for `area.yml`, `arch.yml`, or a role-overlay `guidelines:` entry goes to sentinel `Mode: structure` (`Op: modify`) verbatim (`skills/sentinel-structure/SKILL.md`); on rejection, return the failing criterion to architect.
+Approved content for `area.yml` or `arch.yml` goes to sentinel `Mode: structure` (`Op: modify`) verbatim (`skills/sentinel-structure/SKILL.md`); on rejection, return the failing criterion to architect.
 
 ## Requirements objection
 

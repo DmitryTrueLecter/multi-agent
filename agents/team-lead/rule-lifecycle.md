@@ -7,7 +7,7 @@ The project has three rule namespaces, each with its own home and paired enforce
 | `DEV-*`   | `agents/dev.md` → `## Code standards` | `agents/code.md` → the mechanical sweep, or an area `check_commands` entry |
 | `ARCH-*`  | `agents/architect.md` → `## Project-level invariants` (generic, cross-project); project-specific `ARCH-*` in `arch.yml` → `invariants` (project-local) | architect cites in recommendations; some are also detectable by the code review role (e.g. `ARCH-NO-LEAKY-MODELS`) — add a `check_commands` entry or a `code.md` sweep when applicable |
 | `ARCH-EPIC-SYNC` (process-paired) | `agents/architect.md` → `## Process invariants` | dev claim step (`agents/dev.md` → `## Task workflow` step 2) + team-lead close-out drift check (`skills/team-lead-epic-closeout` step 7). No review grep — process step rather than diff-detectable. |
-| `<AREA>-*` | `areas/<area>/area.yml` → `review_checks` (keyed by rule ID) | architect writes when making area decisions; `check_commands` enforce the mechanical ones at handoff, the code review role reads the rest |
+| `<AREA>-*` | `areas/<area>/area.yml` → `review_checks` (keyed by rule ID) | born in a sentinel retrospective (a recurring failure, caught after the fact); an architect consultation only retires or minimally amends one its design makes wrong (`agents/architect.md → ## Impact`); `check_commands` enforce the mechanical ones at handoff, the code review role reads the rest |
 
 Every rule change has two halves; land the prompt half first, then dispatch the code half.
 

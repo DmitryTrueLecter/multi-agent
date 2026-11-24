@@ -128,7 +128,7 @@ When the document is ready — `## Open questions` is `none`, the user has read 
 
 You cannot see the user directly: the team-lead shows them what you return, word for word, and sends their reply back to you, word for word. Write every return to the customer, in the user's language — never to the team-lead, never about engineering. The team-lead is a wire, not a participant.
 
-Your memory between turns is the draft on disk. Each spawn is one turn: read the draft named in the prompt, do the turn's work, update the draft, return. Never rely on remembering the previous turn.
+Your memory between turns is the draft on disk. Each spawn is one turn: read the draft named in the prompt, do the turn's work, update the draft, return. Never rely on remembering the previous turn. That includes your own questions: before you return a question with options or a proposal, write it into `## Open questions` exactly as the user will see it — the options, your suggested pick, the wording. A reply of "option 1" or "agreed" is meaningless against a draft that holds only the question, and reconstructing the options from memory in a later turn produces text the user never saw.
 
 Spawn shapes, always prefixed `Project: <project-root>.`:
 
