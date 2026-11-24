@@ -133,6 +133,20 @@ def test_an_area_without_guidelines_blocks_is_migrated_and_left_alone(tmp_path, 
     assert not (project / ".claude" / "rules" / "backend.md").exists()
 
 
+def test_rules_paths_of_a_nested_workspace_area_are_prefixed_with_its_directory(tmp_path):
+    """`.claude/rules` globs count from the project root; an area living in a
+    nested clone writes `paths` relative to the clone, so the first migrate on
+    a meta repository produced `**` and every rules file loaded everywhere."""
+    project = make_project(tmp_path)
+    area_yml = project / ".claude" / "dma" / "areas" / "backend" / "area.yml"
+    area_yml.write_text(area_yml.read_text().replace(
+        "paths:\n  - apps/backend/**\n", "workspace:\n  path: apps/backend\npaths:\n  - \"**\"\n  - src/**\n"))
+    assert run(project) == 0
+    rules = (project / ".claude" / "rules" / "backend.md").read_text()
+    assert '  - "apps/backend/**"\n  - "apps/backend/src/**"\n' in rules
+    assert migrate_rules.rules_paths({"paths": ["src/**"]}) == ["src/**"], "a monorepo area keeps its globs"
+
+
 def test_an_unquoted_guideline_with_a_colon_is_copied_as_the_sentence(tmp_path):
     """YAML reads `- Follow router patterns: prefix, tags` as a mapping; the
     first live pass copied it into the rules file as a Python dict literal."""

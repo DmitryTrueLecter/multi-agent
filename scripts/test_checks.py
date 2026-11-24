@@ -120,6 +120,19 @@ def test_checks_area_only_runs_against_the_project_root(dma, project):
     assert "test -f ok.txt" in result.stdout + result.stderr
 
 
+def test_checks_area_only_runs_in_the_area_s_workspace(dma, project):
+    """An area in a nested clone writes its commands relative to that clone;
+    run from the project root they would miss their files and a `!` check
+    would pass on the error."""
+    area = project / ".claude" / "dma" / "areas" / "backend" / "area.yml"
+    area.write_text("name: backend\nworkspace:\n  path: apps/backend\ncheck_commands:\n  - 'test -f here.txt'\n")
+    (project / "apps" / "backend").mkdir(parents=True)
+    (project / "apps" / "backend" / "here.txt").write_text("")
+    assert dma("checks", "--area", "backend").returncode == 0
+    (project / "apps" / "backend" / "here.txt").unlink()
+    assert dma("checks", "--area", "backend").returncode == 5
+
+
 def test_a_one_area_project_keeps_its_checks_at_the_top_of_config(dma, project):
     """No `areas/` directory: the project is one area and `check_commands`
     lives in config.yml; `--area -` is how the CLI spells "no area"."""

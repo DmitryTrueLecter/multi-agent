@@ -72,7 +72,10 @@ def main(argv):
         if not commands:
             print(f"no check_commands for area {argv[1]}")
             return 0
-        return 0 if report(run(commands, issue.PROJECT_DIR)) else CHECKS_FAILED
+        # The area's workspace, not the project root: an area in a nested clone
+        # writes its commands relative to that clone, as its worktrees are.
+        import worktree
+        return 0 if report(run(commands, worktree.area_workspace(None if argv[1] == "-" else argv[1]))) else CHECKS_FAILED
     key, rest = argv[0], argv[1:]
     options = dict(zip(rest[::2], rest[1::2]))
     area = options.get("--area")

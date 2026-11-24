@@ -116,9 +116,20 @@ def guideline_text(entry):
     return str(entry)
 
 
+def rules_paths(area):
+    """`.claude/rules` globs are project-root relative; an area whose workspace
+    is a nested clone writes its `paths` relative to that clone, so the clone's
+    directory goes in front (`**` → `apps/backend/**`)."""
+    prefix = ((area.get("workspace") or {}).get("path") or "").strip("/")
+    globs = list(area.get("paths") or ["**"])
+    if not prefix or os.path.isabs(prefix):
+        return globs
+    return [f"{prefix}/{g.lstrip('./')}" for g in globs]
+
+
 def rules_markdown(area_name, area, dev, date):
     lines = ["---", "paths:"]
-    for glob_ in area.get("paths") or []:
+    for glob_ in rules_paths(area):
         lines.append(f'  - "{glob_}"')
     lines += ["---", "", RULES_HEADER.format(area=area_name, date=date).rstrip(), ""]
     if area.get("guidelines"):
