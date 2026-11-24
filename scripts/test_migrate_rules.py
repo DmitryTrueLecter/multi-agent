@@ -103,6 +103,20 @@ def test_second_run_adds_nothing_and_keeps_a_pruned_rules_file(tmp_path):
     assert rules_path.read_text().endswith("pruned\n")
 
 
+def test_an_area_file_that_does_not_parse_is_reported_and_blocks_the_stamp(tmp_path, capsys):
+    """An unquoted backtick in a list item is a YAML scanner error; the first
+    onboarding on an old project hit one and the migrator crashed mid-way."""
+    project = make_project(tmp_path)
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text("tasks:\n  provider: jira\n")                      # schema 1, as an old project is
+    area_yml = project / ".claude" / "dma" / "areas" / "backend" / "area.yml"
+    area_yml.write_text(area_yml.read_text() + "notes:\n  - `unit` tests must not need Docker\n")
+    assert migrate.main(["all", "--project", str(project)]) == 1
+    out = capsys.readouterr().out
+    assert "rules: backend: area.yml does not parse" in out and "not stamped" in out
+    assert "schema_version" not in config.read_text(), "an old project stays CONFIG_OUTDATED until the file is fixed"
+
+
 def test_an_area_without_guidelines_blocks_is_migrated_and_left_alone(tmp_path, capsys):
     """After the judgment pass both `guidelines:` blocks are gone and the
     ENFORCEMENT clauses still in review_checks are the ones kept on purpose:

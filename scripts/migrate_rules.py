@@ -140,6 +140,7 @@ def step_rules(project_dir, dry_run, today, only_area=None):
     if only_area and not os.path.isdir(os.path.join(areas_dir, only_area)):
         print(f"rules: no area named {only_area} under .claude/dma/areas/")
         return
+    parse_failed = False
     for name in sorted(os.listdir(areas_dir)):
         if only_area and name != only_area:
             continue
@@ -147,12 +148,21 @@ def step_rules(project_dir, dry_run, today, only_area=None):
         area_yml = os.path.join(area_dir, "area.yml")
         if not os.path.isfile(area_yml):
             continue
-        area, candidates, judgment = convert_area(area_dir)
-        dev_yml = os.path.join(area_dir, "dev.yml")
-        dev = {}
-        if os.path.isfile(dev_yml):
-            with open(dev_yml) as f:
-                dev = yaml.safe_load(f) or {}
+        try:
+            area, candidates, judgment = convert_area(area_dir)
+            dev_yml = os.path.join(area_dir, "dev.yml")
+            dev = {}
+            if os.path.isfile(dev_yml):
+                with open(dev_yml) as f:
+                    dev = yaml.safe_load(f) or {}
+        except yaml.YAMLError as e:
+            # A hand-edited file with an unquoted backtick or a stray tab: say
+            # where, skip the area, and let the caller withhold the stamp.
+            mark = getattr(e, "problem_mark", None)
+            where = f" (line {mark.line + 1})" if mark else ""
+            print(f"rules: {name}: area.yml does not parse{where}: {getattr(e, 'problem', e)}")
+            parse_failed = True
+            continue
         if "guidelines" not in area and "guidelines" not in dev:
             # The judgment pass removes both blocks last; what it left in
             # review_checks — ENFORCEMENT clauses the code role reads — is a
@@ -192,6 +202,7 @@ def step_rules(project_dir, dry_run, today, only_area=None):
                 f.write(rules_markdown(name, area, dev, today))
     if dry_run:
         print("rules: dry run, nothing written")
+    return not parse_failed
 
 
 def append_check_commands(area_yml, commands):

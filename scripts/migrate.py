@@ -352,7 +352,8 @@ def step_credentials(project_dir, dry_run):
 
 
 def step_rules(project_dir, dry_run, only_area=None):
-    migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat(), only_area)
+    """True when every area file parsed; a broken one is reported, not raised."""
+    return migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat(), only_area)
 
 
 def step_schema(project_dir, dry_run):
@@ -394,16 +395,18 @@ def main(argv):
     if step == "all":
         for name in ("settings", "launch", "credentials"):
             STEPS[name](project_dir, dry_run)
-        step_rules(project_dir, dry_run, only_area)
+        if step_rules(project_dir, dry_run, only_area) is False:
+            print("schema: not stamped — fix the area file(s) reported above and run `dma migrate all` again "
+                  "(the finished steps are additive and skip)")
+            return 1
         step_schema(project_dir, dry_run)
         return 0
     if step not in STEPS:
         print(__doc__.strip(), file=sys.stderr)
         return 1
     if step == "rules":
-        step_rules(project_dir, dry_run, only_area)
-    else:
-        STEPS[step](project_dir, dry_run)
+        return 0 if step_rules(project_dir, dry_run, only_area) is not False else 1
+    STEPS[step](project_dir, dry_run)
     return 0
 
 

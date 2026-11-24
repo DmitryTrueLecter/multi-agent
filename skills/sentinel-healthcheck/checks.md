@@ -61,8 +61,8 @@ No check in this stage has an auto-fix — every value here carries user-choice 
 - **HC-CFG-003** — `tasks.provider` ∈ {`linear`, `jira`}.
   - Severity: CRITICAL. Detection: value match. Manual fix: set the value.
 
-- **HC-CFG-004** — `tasks.team_key` and `tasks.project` set.
-  - Severity: CRITICAL. Detection: non-empty strings. Manual fix: set in `config.yml`.
+- **HC-CFG-004** — The tracker's project identity is set: `tasks.project_key` for `provider: jira`; `tasks.team_key` (and `tasks.project` when the team has several) for `provider: linear`.
+  - Severity: CRITICAL. Detection: non-empty strings for the provider's keys only. Manual fix: set in `config.yml`; the Jira key is the issue prefix (`AITSAI-773` → `AITSAI`), the Linear team key likewise.
 
 - **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `dma sentinel flag` refuses to file — every agent's flag path is dead.
   - Severity: WARN. Detection: a key the project writes maps to a non-empty string; an absent key takes the plugin's default (`To Do`, `In Progress`, `Code Review`, `On Hold`, `Awaiting Merge`, `Awaiting Ops`, `Sentinel`, `Done`), so only an empty value fails. Whether every resulting name exists in the tracker is HC-BOARD-001.
