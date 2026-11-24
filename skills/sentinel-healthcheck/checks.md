@@ -58,9 +58,6 @@ No check in this stage has an auto-fix — every value here carries user-choice 
 - **HC-CFG-001** — `vcs.dev_branch` set.
   - Severity: CRITICAL. Detection: non-empty string. Manual fix: set in `config.yml`.
 
-- **HC-CFG-002** — `vcs.branch_prefix` set.
-  - Severity: CRITICAL. Detection: non-empty string. Manual fix: set in `config.yml`.
-
 - **HC-CFG-003** — `tasks.provider` ∈ {`linear`, `jira`}.
   - Severity: CRITICAL. Detection: value match. Manual fix: set the value.
 
@@ -68,12 +65,12 @@ No check in this stage has an auto-fix — every value here carries user-choice 
   - Severity: CRITICAL. Detection: non-empty strings. Manual fix: set in `config.yml`.
 
 - **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `dma sentinel flag` refuses to file — every agent's flag path is dead.
-  - Severity: CRITICAL. Detection: key presence + value non-empty.
-  - Manual fix: add missing keys with chosen display names.
+  - Severity: WARN. Detection: a key the project writes maps to a non-empty string; an absent key takes the plugin's default (`To Do`, `In Progress`, `Code Review`, `On Hold`, `Awaiting Merge`, `Awaiting Ops`, `Sentinel`, `Done`), so only an empty value fails. Whether every resulting name exists in the tracker is HC-BOARD-001.
+  - Manual fix: write the project's display name for the key, or delete the key to take the default.
 
-- **HC-CFG-006** — If `provider: jira`: every value in `tasks.jira.transitions` is a non-zero integer.
-  - Severity: CRITICAL. Detection: per-key integer non-zero.
-  - Manual fix: run `/dma:sentinel-bootstrap-jira` — IDs come from the live Jira workflow.
+- **HC-CFG-006** — If `provider: jira` and `tasks.jira.transitions` is present: every value is a non-zero integer. The block is optional — the CLI resolves transitions from the status name at run time; a pinned id is an override for a workflow with two transitions to one name.
+  - Severity: WARN. Detection: per present key, integer non-zero (0 means "resolve", not an error — report it as INFO).
+  - Manual fix: delete the key to resolve at run time, or pin the real id (`/dma:sentinel-bootstrap-jira` lists them).
 
 - **HC-CFG-008** — At least one area under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/` with both `area.yml` and `dev.yml`.
   - Severity: CRITICAL. Detection: glob + file presence. Manual fix: route through architect.
@@ -141,7 +138,7 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
 - **HC-BOARD-005** — If `provider: jira`: every transition ID in `tasks.jira.transitions` matches a real workflow transition.
   - Severity: WARN.
   - Detection: `dma board list --status <display name>` per configured status exits 0, and every id in `tasks.jira.transitions` is a non-zero integer. A wrong id surfaces the first time a handoff uses it, as `jira refused transition`.
-  - Manual fix: run `/dma:sentinel-bootstrap-jira` — the workflow has changed.
+  - Manual fix: delete the pinned key so the CLI resolves the transition by name, or pin the current id (`/dma:sentinel-bootstrap-jira` lists them). Applies to pinned ids only; an unpinned key is resolved at run time and never drifts.
   - Note: `linear` has no transition ids at all; the check is skipped there.
 
 - **HC-MIG-001** — No leftover file-based flags under `${CLAUDE_PROJECT_DIR}/.claude/sentinel-inbox/`; any legacy flag is migrated to the Sentinel queue. Covers the file→tracker cutover; once clean it is a permanent no-op.

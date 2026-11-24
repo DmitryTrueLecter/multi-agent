@@ -75,9 +75,30 @@ def die(message, code=1):
 
 # ----------------------------------------------------------------- config / creds
 
+# What a project gets without saying so. A key it does write wins; the defaults
+# are the names a fresh Jira / Linear board carries, so a minimal config.yml is
+# `schema_version`, `tasks.provider`, `tasks.project_key` and `vcs.dev_branch`.
+STATUS_DEFAULTS = {
+    "to_do": "To Do", "in_progress": "In Progress", "code_review": "Code Review",
+    "on_hold": "On Hold", "awaiting_merge": "Awaiting Merge", "awaiting_ops": "Awaiting Ops",
+    "sentinel_inbox": "Sentinel", "done": "Done",
+}
+BRANCH_PREFIX_DEFAULT = "ai/"
+
+
+def with_defaults(config):
+    config = dict(config or {})
+    tasks = config["tasks"] = dict(config.get("tasks") or {})
+    workflow = tasks["workflow"] = dict(tasks.get("workflow") or {})
+    workflow["statuses"] = {**STATUS_DEFAULTS, **(workflow.get("statuses") or {})}
+    vcs = config["vcs"] = dict(config.get("vcs") or {})
+    vcs.setdefault("branch_prefix", BRANCH_PREFIX_DEFAULT)
+    return config
+
+
 def load_config():
     with open(CONFIG_PATH) as f:
-        return yaml.safe_load(f)
+        return with_defaults(yaml.safe_load(f))
 
 
 def load_credentials():
@@ -125,6 +146,18 @@ class Jira:
 
     def transition(self, key, transition_id):
         self.call("POST", f"issue/{key}/transitions", {"transition": {"id": str(transition_id)}})
+
+    def get_transitions(self, key):
+        """The transitions available from the issue's current status, each with
+        the status it leads to (`to.name`) — what resolves a status name to an id."""
+        return (self.call("GET", f"issue/{key}/transitions") or {}).get("transitions") or []
+
+    def project_statuses(self, project_key):
+        """Every status name any issue type of the project can be in."""
+        names = set()
+        for issue_type in self.call("GET", f"project/{project_key}/statuses") or []:
+            names.update(s.get("name") for s in issue_type.get("statuses") or [])
+        return names
 
     def set_labels(self, key, labels):
         self.call("PUT", f"issue/{key}", {"fields": {"labels": labels}})
@@ -177,13 +210,6 @@ def print_issue(issue):
 def open_blockers(issue, done_status):
     """The issues this one is blocked by that are not done yet."""
     return [f"{b['key']} ({b['status']})" for b in issue["blockers"] if b["status"] != done_status]
-
-
-def transition_id(config, status_key):
-    tid = ((config.get("tasks", {}).get("jira") or {}).get("transitions") or {}).get(status_key)
-    if not tid:
-        die(f"tasks.jira.transitions.{status_key} is missing or 0 in {CONFIG_PATH} — run /dma:sentinel-bootstrap-jira")
-    return tid
 
 
 def read_body(arg):
@@ -372,7 +398,7 @@ def cmd_handoff(tracker, config, key, to_role, body):
         die(f"unknown handoff target '{to_role}'; one of: {', '.join(HANDOFF_TARGETS)}")
 
     status_key, new_agent_label = HANDOFF_TARGETS[to_role]
-    tracker.validate_status(status_key)        # before any write
+    tracker.validate_status(status_key, key)   # before any write: the transition must be on offer
     gate_checks(key, from_role, to_role, area)  # before any write
 
     new_labels = [l for l in labels if not l.startswith("agent:") and l != "needs-decision"]

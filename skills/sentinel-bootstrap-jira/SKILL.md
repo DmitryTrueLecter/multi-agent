@@ -1,6 +1,6 @@
 ---
 name: sentinel-bootstrap-jira
-description: One-time bootstrap. Discovers Jira transition IDs from the live workflow and prints a config block ready to paste into ${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml under tasks.jira.transitions. Run once per project, and again whenever the Jira workflow changes. Invocation: /dma:sentinel-bootstrap-jira.
+description: Optional. Lists the Jira transition IDs of the live workflow and prints a tasks.jira.transitions block to pin them in ${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml. The CLI resolves transitions from status names at run time, so this is needed only when a workflow offers two transitions to the same status name. Invocation: /dma:sentinel-bootstrap-jira.
 tools: mcp__atlassian__jira_search, mcp__atlassian__jira_get_transitions, Edit
 ---
 

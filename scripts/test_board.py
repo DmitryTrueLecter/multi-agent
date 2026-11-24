@@ -356,15 +356,19 @@ def test_a_transport_failure_on_one_task_does_not_stop_the_others(dma, jira, bb)
     assert jira.status_of("T-2") == "To Do", "the other task is still reconciled"
 
 
-def test_missing_done_transition_id_skips_without_writing(dma, jira, bb, project):
+def test_a_done_status_the_task_cannot_reach_is_skipped_without_writing(dma, jira, bb, project):
+    """No pinned ids: the transition is resolved from what Jira offers the task.
+    A workflow that offers no way from Awaiting Merge to Done logs and skips."""
     config = project / ".claude" / "dma" / "config.yml"
-    config.write_text(config.read_text().replace("done: 41", "done: 0"))
+    config.write_text(config.read_text().split("  jira:")[0])
     jira.add_issue("T-1", AWAITING, comments=[f"Approved tip: {APPROVED}"])
+    jira.add_issue("T-9", "Done")                      # Done exists in the project …
+    jira.transition_status = {"21": "In Progress"}     # … but nothing leads there from here
     merged_pr(bb, 1, "T-1")
 
     result = dma()
     assert result.returncode == 0, result.stderr
-    assert "transitions.done" in result.stdout
+    assert 'no transition to "Done"' in result.stdout
     assert jira.status_of("T-1") == AWAITING and jira.wrote_to("T-1") == []
 
 

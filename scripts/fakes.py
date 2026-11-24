@@ -58,6 +58,11 @@ def jql_matches(clauses, key, record):
 class FakeJira:
     """Issues live in `self.issues`; every request is recorded in `self.requests`."""
 
+    def known_statuses(self):
+        """The workflow's statuses: every transition target plus every status an
+        issue is in — what `project/{key}/statuses` reports."""
+        return set(self.transition_status.values()) | {i["status"] for i in self.issues.values()}
+
     def __init__(self):
         self.requests = []          # (method, path, body)
         self.issues = {}            # key -> {status, labels, parent, comments}
@@ -94,6 +99,18 @@ class FakeJira:
                 if path.endswith("/comment"):
                     key = path.split("/issue/")[1].split("/comment")[0]
                     return self._reply(200, fake.comments_payload(key))
+                if path.endswith("/transitions"):
+                    # GET issue/{key}/transitions: the real payload carries more
+                    # per transition; the code reads `id` and `to.name` only.
+                    key = path.split("/issue/")[1].split("/transitions")[0]
+                    if key not in fake.issues:
+                        return self._reply(404, {"errorMessages": [f"Issue does not exist: {key}"]})
+                    return self._reply(200, {"expand": "transitions", "transitions": [
+                        {"id": tid, "name": f"To {name}", "to": {"name": name, "id": tid}, "hasScreen": False, "isGlobal": True}
+                        for tid, name in fake.transition_status.items()]})
+                if "/project/" in path and path.endswith("/statuses"):
+                    # GET project/{key}/statuses: one entry per issue type.
+                    return self._reply(200, [{"name": "Task", "statuses": [{"name": s} for s in sorted(fake.known_statuses())]}])
                 key = path.split("/issue/")[1]
                 if key not in fake.issues:
                     return self._reply(404, {"errorMessages": [f"Issue does not exist: {key}"]})

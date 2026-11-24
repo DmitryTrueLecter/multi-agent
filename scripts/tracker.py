@@ -44,16 +44,45 @@ class JiraTracker:
     def status_name(self, status_key):
         return self.statuses[status_key]
 
-    def validate_status(self, status_key):
-        """Fail before any write when the target status is not reachable."""
-        self.transition_id(status_key)
+    def pinned_transition(self, status_key):
+        """An id the project wrote under `tasks.jira.transitions` — an override,
+        never a requirement."""
+        return ((self.config.get("tasks", {}).get("jira") or {}).get("transitions") or {}).get(status_key) or None
 
-    def transition_id(self, status_key):
-        tid = ((self.config.get("tasks", {}).get("jira") or {}).get("transitions") or {}).get(status_key)
-        if not tid:
-            raise TrackerError(f"tasks.jira.transitions.{status_key} is missing or 0 — "
-                               f"run /dma:sentinel-bootstrap-jira")
-        return tid
+    def validate_status(self, status_key, key=None):
+        """Fail before any write when the target status is out of reach: a pinned
+        id is taken on trust; otherwise the name must exist in the project's
+        workflow and, when the issue is known, a transition to it must be on
+        offer from where the issue stands now."""
+        if self.pinned_transition(status_key):
+            return
+        name = self.status_name(status_key)
+        known = self.project_statuses()
+        if name not in known:
+            raise TrackerError(f"status \"{name}\" (tasks.workflow.statuses.{status_key}) is not in the "
+                               f"project's workflow; it has: {', '.join(sorted(known))}")
+        if key:
+            self.transition_id(status_key, key)
+
+    def project_statuses(self):
+        if not hasattr(self, "_project_statuses"):
+            self._project_statuses = self.api.project_statuses(self.project)
+        return self._project_statuses
+
+    def transition_id(self, status_key, key):
+        """The transition that takes `key` to the status: the pinned id when the
+        project wrote one, else the one whose `to.name` is the status name among
+        the transitions Jira offers from the issue's current status."""
+        pinned = self.pinned_transition(status_key)
+        if pinned:
+            return pinned
+        name = self.status_name(status_key)
+        offered = self.api.get_transitions(key)
+        for transition in offered:
+            if (transition.get("to") or {}).get("name") == name:
+                return transition["id"]
+        reachable = ", ".join(sorted((t.get("to") or {}).get("name", "?") for t in offered)) or "none"
+        raise TrackerError(f"no transition to \"{name}\" from {key}'s current status; the workflow offers: {reachable}")
 
     # -- reads ----------------------------------------------------------
 
@@ -116,7 +145,7 @@ class JiraTracker:
     # -- writes ---------------------------------------------------------
 
     def set_status(self, key, status_key):
-        self.api.transition(key, self.transition_id(status_key))
+        self.api.transition(key, self.transition_id(status_key, key))
 
     def set_labels(self, key, labels):
         self.api.set_labels(key, labels)
@@ -168,8 +197,12 @@ class JiraTracker:
         """The transition to in_progress is the claim: the workflow refuses the
         second runner, and that refusal is not retried."""
         try:
-            self.api.transition(key, self.transition_id("in_progress"))
+            self.api.transition(key, self.transition_id("in_progress", key))
         except issue_module.JiraError as e:
+            return False, str(e)
+        except TrackerError as e:
+            # No transition to in_progress on offer: the issue is already there
+            # (another runner's claim) or the workflow never allows it from here.
             return False, str(e)
         return True, ""
 
@@ -198,9 +231,10 @@ class LinearTracker:
     def status_name(self, status_key):
         return self.statuses[status_key]
 
-    def validate_status(self, status_key):
+    def validate_status(self, status_key, key=None):
         """Resolving the state name now means a typo is reported before any write,
-        and the message lists what the team actually has."""
+        and the message lists what the team actually has. Linear states need no
+        transition, so `key` is not consulted."""
         try:
             self.api.state_id(self.status_name(status_key))
         except self.linear_api.LinearError as e:

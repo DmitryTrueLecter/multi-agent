@@ -133,12 +133,15 @@ def test_a_flag_without_a_location_is_refused(dma, jira):
     assert jira.writes() == []
 
 
-def test_a_project_without_a_sentinel_queue_is_told_so(dma, jira, project):
+def test_a_project_whose_workflow_has_no_sentinel_status_is_told_so(dma, jira, project):
+    """The queue's name has a default, so the only way to lack the queue is a
+    Jira workflow without that status: said before the flag issue is created."""
     config = project / ".claude" / "dma" / "config.yml"
-    config.write_text(config.read_text().replace('      sentinel_inbox: "Sentinel"\n', ""))
+    config.write_text(config.read_text().split("  jira:")[0])   # nothing pinned: names are checked
+    jira.transition_status.pop("8")                    # no transition leads to "Sentinel"
     result = dma("flag", "PROMPT-UNCLEAR", "x", "--where", "agents/dev.md")
     assert result.returncode == 1
-    assert "sentinel_inbox" in result.stderr
+    assert "Sentinel" in result.stderr and "sentinel_inbox" in result.stderr
     assert jira.writes() == []
 
 

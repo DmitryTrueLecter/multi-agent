@@ -15,6 +15,7 @@ import subprocess
 import pytest
 
 import fakes
+import issue
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 DMA = os.path.join(ROOT, "bin", "dma")
@@ -227,13 +228,38 @@ def test_handoff_to_an_unknown_target_changes_nothing(dma, jira):
     assert jira.writes() == []
 
 
-def test_handoff_with_a_missing_transition_id_writes_nothing(dma, jira, project):
+def test_handoff_resolves_the_transition_from_the_status_name_when_none_is_pinned(dma, jira, project):
+    """`tasks.jira.transitions` is an override: without it the CLI asks Jira
+    which transitions the issue offers and takes the one leading to the status
+    name — the bootstrap skill is no longer a prerequisite."""
     config = project / ".claude" / "dma" / "config.yml"
-    config.write_text(config.read_text().replace("code_review: 6", "code_review: 0"))
+    config.write_text(config.read_text().split("  jira:")[0])
+    result = dma("handoff", "T-1", "review", "x")
+    assert result.returncode == 0, result.stderr
+    assert jira.status_of("T-1") == "Code Review"
+    assert any(m == "GET" and p.endswith("/issue/T-1/transitions") for m, p, _ in jira.requests)
+
+
+def test_handoff_to_a_status_the_issue_cannot_reach_writes_nothing(dma, jira, project):
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text(config.read_text().split("  jira:")[0])
+    jira.add_issue("T-2", "Code Review", labels=["agent:review"])   # the status exists in the project …
+    jira.transition_status = {"21": "In Progress"}        # … but T-1's current status offers no way there
     result = dma("handoff", "T-1", "review", "x")
     assert result.returncode == 1
-    assert "transitions.code_review" in result.stderr
-    assert jira.writes() == [], "labels must not move before the transition is known"
+    assert 'no transition to "Code Review"' in result.stderr
+    assert jira.labels_of("T-1") == ["area:backend", "agent:dev", "needs-decision"], "labels untouched"
+
+
+def test_statuses_and_branch_prefix_have_defaults(dma, jira, project):
+    """A minimal config names the provider, the project and the dev branch; the
+    status names and the branch prefix are the plugin's defaults."""
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text("schema_version: 2\ntasks:\n  provider: jira\n  project_key: T\nvcs:\n  dev_branch: main\n")
+    result = dma("handoff", "T-1", "review", "x")
+    assert result.returncode == 0, result.stderr
+    assert jira.status_of("T-1") == "Code Review"
+    assert issue.with_defaults({})["vcs"]["branch_prefix"] == "ai/"
 
 
 # ------------------------------------------------------------------ environment

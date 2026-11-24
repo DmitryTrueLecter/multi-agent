@@ -90,6 +90,18 @@ def test_comments_endpoint_supports_newest_first_ordering(jira, merged_pr, confi
     assert created == sorted(created, reverse=True), "approved_tip() takes the first match as the newest"
 
 
+def test_transitions_carry_the_target_status_name(jira, merged_pr, config):
+    """JiraTracker.transition_id resolves a status by `to.name` among the
+    transitions the issue offers; `project/{key}/statuses` backs validate_status."""
+    key = merged_pr["branch"][len(config["vcs"]["branch_prefix"]):]
+    transitions = jira.get_transitions(key)
+    assert isinstance(transitions, list)
+    for transition in transitions:
+        assert transition["id"] and isinstance(transition["to"]["name"], str)
+    statuses = jira.project_statuses(config["tasks"]["project_key"])
+    assert config["tasks"]["workflow"]["statuses"]["done"] in statuses
+
+
 def test_search_endpoint_is_reachable(jira):
     """close_out_parent's sibling query. A removed endpoint fails the whole Epic
     close-out *after* the child is already done, so the retry never revisits it."""
