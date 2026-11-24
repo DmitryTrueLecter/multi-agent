@@ -198,6 +198,14 @@ def step_settings(project_dir, dry_run):
     if n:
         changes.append(f"sandbox.network.allowedDomains: +{n}")
 
+    # A team-lead session waits minutes for its agents and a dev works longer
+    # than five minutes between turns: the one-hour prompt cache keeps both
+    # warm (keys documented since Claude Code 2.1.242, values "5m" | "1h").
+    for key in ("promptCacheTtl", "subagentPromptCacheTtl"):
+        if key not in settings:
+            settings[key] = "1h"
+            changes.append(f'{key}: "1h"')
+
     # The absolute CLI path differs per machine: it goes to the gitignored local file.
     # Both spellings a caller may use: the repository's real path and the
     # skills-dir symlink `${CLAUDE_PLUGIN_ROOT}` resolves to when loaded that way.

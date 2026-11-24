@@ -43,6 +43,7 @@ def test_settings_creates_deny_and_sandbox(tmp_path):
     assert "dma *" in settings["sandbox"]["excludedCommands"]
     assert "git -C * push *" in settings["sandbox"]["excludedCommands"]
     assert settings["sandbox"]["network"]["allowLocalBinding"] is True
+    assert settings["promptCacheTtl"] == "1h" and settings["subagentPromptCacheTtl"] == "1h"
     domains = settings["sandbox"]["network"]["allowedDomains"]
     for expected in ("api.anthropic.com", "acme.atlassian.net", "api.bitbucket.org",
                      "pypi.org", "files.pythonhosted.org", "registry.npmjs.org"):
@@ -60,9 +61,11 @@ def test_settings_keeps_what_the_project_set(tmp_path):
         "permissions": {"allow": ["Bash(just *)"], "deny": ["Read(./secrets/**)"]},
         "sandbox": {"enabled": False, "network": {"allowedDomains": ["internal.example"]}},
         "hooks": {"Stop": []},
+        "subagentPromptCacheTtl": "5m",
     }))
     run("settings", project)
     settings = json.loads((project / ".claude" / "settings.json").read_text())
+    assert settings["subagentPromptCacheTtl"] == "5m", "the project's own choice stands"
     assert settings["permissions"]["allow"] == ["Bash(just *)"]
     assert settings["permissions"]["deny"][0] == "Read(./secrets/**)"
     assert settings["sandbox"]["enabled"] is False
