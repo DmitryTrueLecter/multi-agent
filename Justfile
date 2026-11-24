@@ -80,3 +80,12 @@ sentinel:
 # Launch the analyst in the foreground — describe a feature with the customer
 analyst:
     {{load_env}} claude --agent dma:analyst --permission-mode auto
+
+# The plugin CLI from a plain terminal: `just dma schema check`, `just dma
+# migrate all --dry-run`, `just dma checks --area api`. Inside a Claude session
+# `dma` is on PATH by itself; here the path comes from DMA_BIN or the skills-dir
+# install, and the credentials file is exported the same way the launches do.
+dma_bin := env_var_or_default("DMA_BIN", env_var("HOME") + "/.claude/skills/dma/bin/dma")
+
+dma *args:
+    @{{load_env}} "{{dma_bin}}" {{args}}
