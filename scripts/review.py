@@ -125,7 +125,7 @@ def cmd_resolve(tracker, config, key):
 
 
 def approve(tracker, config, key, data, sections):
-    """reviewer.md step 7, as one function: remote holds the reviewed tip → PR → park."""
+    """Approval, as one function: remote holds the reviewed tip → PR → park."""
     import checks
     import task_branch
     import vcs as vcs_module

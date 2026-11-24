@@ -43,8 +43,8 @@ def citations(pattern):
 
 def test_every_dev_rule_a_prompt_cites_is_defined_in_the_catalogue():
     """`agents/dev.md → ## Code standards` is the source of truth for `DEV-*`
-    ids; `code.md` and `reviewer.md` cite from it. A cited id with no entry is a
-    RULE-GHOST: the reviewer blocks on a rule the dev was never given."""
+    ids; `code.md` cites from it. A cited id with no entry is a RULE-GHOST: the
+    review blocks on a rule the dev was never given."""
     catalogue = read(os.path.join(ROOT, "agents", "dev.md"))
     defined = set(re.findall(r"^\*\*(DEV-[A-Z][A-Z-]*[A-Z]) —", catalogue, re.M))
     cited = citations(r"\bDEV-[A-Z][A-Z-]*[A-Z]\b")

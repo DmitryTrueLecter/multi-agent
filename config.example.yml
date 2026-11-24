@@ -27,7 +27,6 @@ tasks:
     statuses:
       to_do: "To Do"
       in_progress: "In Progress"
-      qa: "QA"
       code_review: "Code Review"
       on_hold: "On Hold"
       awaiting_merge: "Awaiting Merge"
@@ -45,7 +44,6 @@ tasks:
     transitions:
       to_do: 0           # replace 0 with the real numeric id
       in_progress: 0
-      qa: 0
       code_review: 0
       on_hold: 0
       awaiting_merge: 0
@@ -55,7 +53,7 @@ tasks:
 
 # Project-level path fence for the devops agent.
 # Globs are resolved relative to project root. Files matching any glob below
-# are devops's write scope; dev/qa/reviewer treat them as out-of-scope.
+# are devops's write scope; the write hook keeps dev out of them.
 # Devops is project-scoped (no per-area entry); this list is the single
 # source of truth for what counts as infra in this repo.
 devops_paths:
@@ -75,7 +73,7 @@ devops_paths:
   - "deploy/**"
 
 runtime:
-  # python: .venv/bin/python                          # used by dev/qa for test_command resolution
+  # python: .venv/bin/python                          # used by dev for test_command resolution
   # node:   node_modules/.bin                         # used by frontend areas with npm/pnpm test_command
   # pnpm: pnpm                                        # system-installed pnpm; agents call as `pnpm -C apps/<area> <script>`
   # frontend_bin_dir: apps/<area>/node_modules/.bin   # for direct binary calls (e.g. vitest, eslint) without pnpm wrapper
@@ -102,7 +100,7 @@ worktree:
     # - pnpm install --frozen-lockfile   # Node deps (node-linker=isolated → install, not symlink)
 
 # Review as a stage of parallel read-only roles (see scripts/stages.py).
-# Absent → the legacy pipeline: dev → qa → reviewer, one agent per status.
+# Absent → the defaults below; the review stage is the pipeline either way.
 # Present → dev hands off to `review`; the orchestrator runs every role on the
 # same worktree, each ends with `dma review report`, and `dma review resolve`
 # applies the rule: all PASS → PR + awaiting_merge; any BOUNCE → one handoff to

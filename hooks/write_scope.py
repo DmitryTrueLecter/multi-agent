@@ -105,7 +105,7 @@ def fence_for(marker: dict):
         return [g for g in (marker.get("write") or [])], devops_paths
     if role == "devops":
         return devops_paths, []
-    if role in ("review", "qa", "reviewer"):
+    if role == "review":
         return [], []          # read-only roles: every write is outside the fence
     return None
 

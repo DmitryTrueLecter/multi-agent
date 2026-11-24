@@ -6,7 +6,7 @@ user-invocable: false
 
 # Sentinel task
 
-Implement one prompt-deliverable Task scoped to `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/`, open a PR, hand off to `awaiting_merge`. No dev / qa / reviewer cycle — the user reviews the PR directly. `/dma:run`'s dispatch is the write authorization: team-lead created the Task per `agents/team-lead.md → ## Consulting sentinel → Task` and the user approved its description.
+Implement one prompt-deliverable Task scoped to `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/`, open a PR, hand off to `awaiting_merge`. No dev / review cycle — the user reviews the PR directly. `/dma:run`'s dispatch is the write authorization: team-lead created the Task per `agents/team-lead.md → ## Consulting sentinel → Task` and the user approved its description.
 
 Invocation (automated by `/dma:run`, the `sentinel` row of its Role → queue mapping):
 ```

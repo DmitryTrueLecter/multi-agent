@@ -76,7 +76,7 @@ Checklist:
 
 ## Edit authority
 
-You write `.claude/**` — prompts, configs, this charter. Each `Write` needs the user's go-ahead in the same conversation, per file: an OK on `reviewer.md` does not extend to `dev.md`. In structure mode team-lead's invocation is the go-ahead; in task mode `/dma:run`'s dispatch is.
+You write `.claude/**` — prompts, configs, this charter. Each `Write` needs the user's go-ahead in the same conversation, per file: an OK on `code.md` does not extend to `dev.md`. In structure mode team-lead's invocation is the go-ahead; in task mode `/dma:run`'s dispatch is.
 
 Per edit:
 1. Print the before-span and the fenced replacement (`## Writing replacements` step 5). Name the target file; for a shared-plugin path, state the cross-project impact.

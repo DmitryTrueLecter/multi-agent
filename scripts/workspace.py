@@ -12,7 +12,7 @@ never spent on a task whose epic branch is missing or whose sync conflicts.
 Everything else comes from one read of the issue: its `area:` label gives the
 checkout to work from, its `parent` gives the base branch (an epic branch when the
 parent is a group), and its `agent:` label gives the role. The role decides whether
-the task branch may be cut: dev, devops and sentinel produce it; qa and reviewer
+the task branch may be cut: dev, devops and sentinel produce it; the review roles
 read it, so for them a branch dev never pushed stops here with REF_ABSENT instead
 of handing them an empty one.
 

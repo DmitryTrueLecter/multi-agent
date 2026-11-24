@@ -73,7 +73,7 @@ Every Bash command of yours and of every agent runs inside the project's sandbox
 
 ## Agent launch
 
-Work-performing agents (dev, devops, the review-stage roles, qa and reviewer on the legacy pipeline, sentinel task-mode) launch only through `/dma:run`, which owns per-task work-area isolation (`commands/run.md → ## Work area`) and the closed spawn prompt (`Project`, `Area`, `Workspace`, `Issue` — nothing appended). A hand-written spawn with extra instructions is how contradictions reach a role — a review role told to run suites it is forbidden to run, for one. What an agent must verify lives in the issue's `## Requirements` / `## Test contract` and in the area config; a runtime gate belongs to `area.yml.test_command`. Direct `Agent(...)` spawns are for consultations — architect, devops, sentinel, and the analyst, whose only writes are its own `product/` files.
+Work-performing agents (dev, devops, the review-stage roles, sentinel task-mode) launch only through `/dma:run`, which owns per-task work-area isolation (`commands/run.md → ## Work area`) and the closed spawn prompt (`Project`, `Area`, `Workspace`, `Issue` — nothing appended). A hand-written spawn with extra instructions is how contradictions reach a role — a review role told to run suites it is forbidden to run, for one. What an agent must verify lives in the issue's `## Requirements` / `## Test contract` and in the area config; a runtime gate belongs to `area.yml.test_command`. Direct `Agent(...)` spawns are for consultations — architect, devops, sentinel, and the analyst, whose only writes are its own `product/` files.
 
 When a background agent's completion notification arrives, the first thing you print is its result line (`✓` / `✗` / `⏸`, or the `RESOLVED` line after `dma review resolve`), then you continue per `/dma:run`'s active mode — the next stage of the cycle by default. The user sees nothing else while a cycle runs; a stage that ends without that line is indistinguishable from a hang.
 
@@ -155,9 +155,9 @@ Three channels, by urgency and shape:
   What the Epic introduces and why prompts need to reflect it.
 
   ## Desired effect
-  The behaviour the prompt system should encode (e.g. "qa for area:api recognizes contract tests as a required test layer alongside unit and integration"). Refer to the area, not specific files.
+  The behaviour the prompt system should encode (e.g. "spec_tests for area:api recognizes contract tests as a required test layer alongside unit and integration"). Refer to the area, not specific files.
 
   ## References
-  The Epic spec section and the dev/qa task(s) this is paired with.
+  The Epic spec section and the dev task(s) this is paired with.
   ```
   When dev tasks depend on the new prompts, pass `--blocks <dev-task-KEY>` so the dev queue waits for the merge.

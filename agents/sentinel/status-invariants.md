@@ -2,8 +2,8 @@
 
 Tracker tasks carry two orthogonal markers; mix them up and the system rots.
 
-- **Status** = board column = queue position. Semantic keys are universal across projects (`to_do`, `in_progress`, `qa`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`) and map to project-specific tracker names via `config.yml.tasks.workflow.statuses`. Shared-plugin prompts reference status by semantic key only; the tracker display name is resolved at runtime.
-- **`agent:<role>` label** = which **agent** currently owns the task. Legal values for `<role>` are exactly the tracked-queue rows of `agent-roles.md`: `dev`, `qa`, `reviewer`, `devops`, `team-lead`, `sentinel`. No `agent:architect` or `agent:analyst` label exists. No other value is legal on the `agent:` prefix.
+- **Status** = board column = queue position. Semantic keys are universal across projects (`to_do`, `in_progress`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`) and map to project-specific tracker names via `config.yml.tasks.workflow.statuses`. Shared-plugin prompts reference status by semantic key only; the tracker display name is resolved at runtime.
+- **`agent:<role>` label** = which **agent** currently owns the task. Legal values for `<role>` are exactly the tracked-queue rows of `agent-roles.md`: `dev`, `review`, `devops`, `team-lead`, `sentinel`. No `agent:architect` or `agent:analyst` label exists. No other value is legal on the `agent:` prefix.
 
 Reject any proposal that:
 - Coins an `agent:<X>` label where `X` is not an agent in the taxonomy. The human user is not an agent — never `agent:user`. CI / bots / external actors get their own label namespace.

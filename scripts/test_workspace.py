@@ -114,7 +114,7 @@ def test_prepare_without_create_checks_out_an_existing_branch(project):
 
 
 def test_prepare_without_create_refuses_a_missing_branch(project):
-    """qa and reviewer have nothing to review if dev never pushed."""
+    """The review roles have nothing to review if dev never pushed."""
     rc, out = dma("prepare", "T-1", "--workspace", project, "--no-create")
     assert rc == 13
     assert "REF_ABSENT" in out
@@ -142,7 +142,7 @@ def test_prepare_cuts_an_epic_task_from_the_epic_branch(project):
 
 
 def test_prepare_is_idempotent_across_the_roles_of_one_task(project):
-    """dev prepares with --create, qa and reviewer then get the same area back."""
+    """dev prepares with --create, the review roles then get the same area back."""
     dma("prepare", "T-1", "--workspace", project, "--create")
     worktree = project / ".worktrees" / "T-1"
     git(worktree, "push", "-q", "origin", "ai/T-1")
@@ -230,9 +230,9 @@ def test_role_and_parent_come_from_the_issue_when_not_given(project, monkeypatch
 
     class FakeTracker:
         def read(self, key):
-            return {"labels": ["area:backend", "agent:qa"], "parent": {"key": "T-9", "type": "group"}}
+            return {"labels": ["area:backend", "agent:review"], "parent": {"key": "T-9", "type": "group"}}
 
-    assert workspace.resolve("T-1", FakeTracker()) == ("backend", "T-9", "qa")
+    assert workspace.resolve("T-1", FakeTracker()) == ("backend", "T-9", "review")
 
 
 def test_a_parent_that_is_not_a_group_is_not_a_base(project):
@@ -255,7 +255,7 @@ def test_the_role_decides_whether_the_branch_may_be_cut(project):
     import workspace
 
     assert "dev" in workspace.BRANCH_AUTHORS and "devops" in workspace.BRANCH_AUTHORS
-    assert "qa" not in workspace.BRANCH_AUTHORS and "reviewer" not in workspace.BRANCH_AUTHORS
+    assert "review" not in workspace.BRANCH_AUTHORS
 
 
 # ------------------------------------------------------------------ the one-argument form
@@ -304,11 +304,11 @@ def test_prepare_with_only_a_key_resolves_everything_from_the_issue(jira_project
 
 def test_prepare_with_only_a_key_withholds_creation_from_a_reader_role(jira_project):
     project, jira = jira_project
-    jira.add_issue("T-1", "In Progress", labels=["area:backend", "agent:qa"])
+    jira.add_issue("T-1", "In Progress", labels=["area:backend", "agent:review"])
 
     rc, out = dma("prepare", "T-1")
     assert rc == 13, out
-    assert "REF_ABSENT" in out, "qa gets no branch cut for it"
+    assert "REF_ABSENT" in out, "a review role gets no branch cut for it"
 
 
 def test_prepare_with_only_a_key_uses_the_epic_as_base(jira_project):

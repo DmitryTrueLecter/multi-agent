@@ -16,8 +16,7 @@ Detect recurring meta-problems from how one Epic actually played out. Scope is t
    - `dma board list --parent <EPIC-KEY>` — the children;
    - `dma issue read <CHILD-KEY>` for each child.
 3. Per child, extract from its comments:
-   - count of `🤖 qa (<area>): handoff → dev`;
-   - count of `🤖 reviewer (<area>): handoff → dev`;
+   - count of `🤖 review (<area>): handoff → dev` (one bounce per round), and which role's section carried findings;
    - `on_hold` episodes (`🤖 dev … handoff → team-lead`);
    - user-decline cycles (`🤖 user (decline) via PR …`);
    - the `stale-merge` label;
@@ -27,7 +26,7 @@ Detect recurring meta-problems from how one Epic actually played out. Scope is t
    - the same rejection reason in ≥2 children → `PATTERN-REPEAT` candidate;
    - a process incident (drift handoff, partial promote, stale-merge) with no documented recovery in the prompts → `PROMPT-INCOMPLETE`;
    - repeated `on_hold` cycles converging on one architectural question → `ARCH-ROLE-GAP`;
-   - a reviewer block citing a rule with no detection in `reviewer.md` → `RULE-ORPHANED`.
+   - a `code` finding citing a rule with no detection in `code.md` and no `check_commands` entry → `RULE-ORPHANED`.
 6. Print the report.
 
 ## Report format
@@ -40,9 +39,9 @@ Detect recurring meta-problems from how one Epic actually played out. Scope is t
 
 ### Bounce profile
 
-| Child | dev→qa | qa→dev | reviewer block | on_hold | user-decline | done |
-|-------|--------|--------|----------------|---------|--------------|------|
-| KEY-1 | 1 | 0 | 0 | 0 | 0 | yes |
+| Child | dev→review | review→dev | on_hold | user-decline | done |
+|-------|------------|------------|---------|--------------|------|
+| KEY-1 | 1 | 0 | 0 | 0 | yes |
 
 ### Recurring rejection reasons
 1. **<short phrase>** — fired on KEY-X, KEY-Y. Rule: `<DEV-* | AREA-*>` or "no rule". `PATTERN-REPEAT` candidate.

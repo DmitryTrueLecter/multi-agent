@@ -38,7 +38,7 @@ Checked: <checklist items that changed the draft, each with its span — or `no 
 
 <example>
 ## Question
-Add rule DEV-NO-PRINT: forbid `print()` in production code under `apps/**`; reviewer should block on it.
+Add rule DEV-NO-PRINT: forbid `print()` in production code under `apps/**`; the code role should block on it.
 
 ## Finding
 Class: RULE-ORPHANED

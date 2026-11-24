@@ -1,12 +1,12 @@
 ---
 name: agent-common
-description: "Shared operating contract for dev, qa, reviewer and devops: the tracker CLI, the per-task worktree and path rules, runtime and search conventions, and the sentinel flag invocation. Each charter invokes it as Bootstrap step 0; never invoked by hand."
+description: "Shared operating contract for dev, the review roles and devops: the tracker CLI, the per-task worktree and path rules, runtime and search conventions, and the sentinel flag invocation. Each charter invokes it as Bootstrap step 0; never invoked by hand."
 user-invocable: false
 ---
 
 # Agent common contract
 
-Rules every task-running role — dev, qa, reviewer, devops — works under. Your charter holds what is specific to your role; this file holds what is identical across roles, once.
+Rules every task-running role — dev, spec_tests, code, devops — works under. Your charter holds what is specific to your role; this file holds what is identical across roles, once.
 
 ## Tracker commands
 
@@ -22,7 +22,7 @@ Tracker operations are one Bash call to the plugin CLI `dma` (on `PATH` through 
 
 Bodies longer than one line go through a file: write them with the `Write` tool to `<abs-workspace-path>/.dma/<ISSUE-KEY>-<purpose>.md` (the one path under the worktree every role may write; git never sees it) and pass `@<that path>` where a body goes. Never a heredoc, never a pipe, never a subshell around a `dma` call: the sandbox lets `dma …` run outside it only as one simple command, and a multi-line or compound invocation runs sandboxed, where the tracker credentials are unreadable. The first word of a failure names it. `NO_BACKEND`: the project's tracker has no backend in the CLI — there is no other path; stop and report the message. `CHECKS_FAILED`: a command from `area.yml → check_commands` failed in your worktree: the output names it; fix the cause there and hand off again (`dma checks <ISSUE-KEY>` runs the same set on demand), or hand off to team-lead if the check cannot pass for this task. Any other failure: stop and report the stderr text. A handoff or comment the CLI covers never goes through the tracker's MCP tools directly — the CLI is the single source of truth for label, status and prefix.
 
-Status names in the charters are semantic keys (`in_progress`, `qa`, `code_review`, `awaiting_merge`, `awaiting_ops`, …); the tracker display name comes from `config.yml.tasks.workflow.statuses[<key>]`, and the CLI resolves it.
+Status names in the charters are semantic keys (`in_progress`, `code_review`, `awaiting_merge`, `awaiting_ops`, …); the tracker display name comes from `config.yml.tasks.workflow.statuses[<key>]`, and the CLI resolves it.
 
 ## Workspace
 

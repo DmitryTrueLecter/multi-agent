@@ -18,7 +18,6 @@ Launch a subagent to work on a tracker task.
 | `/dma:run step <ISSUE-KEY>` | One stage for this task (the role its `agent:` label names) |
 | `/dma:run dev` | One stage: first available `to_do` task for **any** area's dev |
 | `/dma:run review` | One stage: first available `code_review` task of the review stage |
-| `/dma:run qa`, `/dma:run reviewer` | One stage from the legacy queues |
 | `/dma:run devops` | One stage: first available `to_do` task labelled `agent:devops` |
 | `/dma:run sentinel` | One stage: first available `to_do` task labelled `agent:sentinel` |
 | `/dma:run <area>/dev` | One stage: first available `to_do` task for that area's dev |
@@ -36,14 +35,12 @@ The full cycle is the default because that is what a task is expected to do: go 
 | `team-lead` | `code_review` | Epic (final epic close-out) |
 | `sentinel` | `to_do` | Task (prompt-deliverable in area scope) |
 | `review` | `code_review` | Task — the review stage (`config.yml → stages.review`): every role of the stage, in parallel |
-| `reviewer` | `code_review` | Task (legacy pipeline: no `stages` in config) |
-| `qa` | `qa` | Task (legacy pipeline) |
 | `dev` | `to_do` | Task |
 | `devops` | `to_do` | Task |
 
-The `agent:` label disambiguates queues that share a status: `code_review` splits into `agent:review` (Task, the stage), `agent:reviewer` (Task, legacy) and `agent:team-lead` (Epic); `to_do` splits into `agent:team-lead` (coordination), `agent:sentinel` (prompt-deliverable), `agent:dev` (application), and `agent:devops` (infra).
+The `agent:` label disambiguates queues that share a status: `code_review` splits into `agent:review` (Task, the review stage) and `agent:team-lead` (Epic); `to_do` splits into `agent:team-lead` (coordination), `agent:sentinel` (prompt-deliverable), `agent:dev` (application), and `agent:devops` (infra).
 
-**Claim model.** Pickup = `dma issue claim <KEY>`, which transitions the task to `statuses.in_progress`. That transition is the atomic claim — the tracker rejects the second runner because the workflow disallows `in_progress` → `in_progress`, and the command prints `CLAIM_FAILED` without retrying. Every queue JQL filters by pre-claim status (`to_do` / `qa` / `code_review` / `on_hold`), so a claimed task disappears from every queue automatically.
+**Claim model.** Pickup = `dma issue claim <KEY>`, which transitions the task to `statuses.in_progress`. That transition is the atomic claim — the tracker rejects the second runner because the workflow disallows `in_progress` → `in_progress`, and the command prints `CLAIM_FAILED` without retrying. Every queue JQL filters by pre-claim status (`to_do` / `code_review` / `on_hold`), so a claimed task disappears from every queue automatically.
 
 ## PR feedback reconciliation (pre-flight, runs first in every mode)
 
@@ -103,7 +100,7 @@ Report and continue to queue search; the Epic blocks nothing and the answer can 
 
 ## Work area (called by step 7)
 
-Every agent that operates on a specific branch's state — dev, qa, reviewer, devops, sentinel Mode: task, team-lead at epic close-out — works in a git worktree of its own under `.worktrees/<KEY>`, checked out on the task branch. That isolates the working tree per task / epic so parallel agents on different keys do not collide.
+Every agent that operates on a specific branch's state — dev, the review roles, devops, sentinel Mode: task, team-lead at epic close-out — works in a git worktree of its own under `.worktrees/<KEY>`, checked out on the task branch. That isolates the working tree per task / epic so parallel agents on different keys do not collide.
 
 **When called.** Step 7 prepares the area once per agent about to be spawned, **before** the spawn: the spawn prompt has to carry the path. For task-scoped agents the key is the task `ISSUE-KEY`; for team-lead epic close-out it is the `EPIC-KEY`, once per area-repo touched by the epic (see below).
 
@@ -111,7 +108,7 @@ Every agent that operates on a specific branch's state — dev, qa, reviewer, de
 dma workspace prepare <ISSUE-KEY>
 ```
 
-One argument. The command reads the issue once and takes the rest from it: the `area:` label gives the checkout to work from, `parent` gives the base branch (an epic branch when the parent is a group), and the `agent:` label gives the role — dev, devops and sentinel may cut the task branch; for qa and reviewer a branch dev never pushed stops here instead of handing them an empty one.
+One argument. The command reads the issue once and takes the rest from it: the `area:` label gives the checkout to work from, `parent` gives the base branch (an epic branch when the parent is a group), and the `agent:` label gives the role — dev, devops and sentinel may cut the task branch; for the review roles a branch dev never pushed stops here instead of handing them an empty one.
 
 One call, one outcome: the worktree is created (or reused as it stands — no reinstalling dependencies on a re-claim), the project's `worktree.link_paths` are linked and `worktree.setup_commands` run on a fresh one, the epic branch is synced when the task is fresh and epic-parented, and the task branch is cut or checked out. The last line is `workspace: <abs-path>` — pass it to the agent as `Workspace:`.
 
@@ -157,20 +154,18 @@ Run one task from its current status until it reaches a status no agent role dri
    | Status + label | Stage |
    |---|---|
    | `to_do` + `agent:dev` | `dev` |
-   | `qa` | `qa` (legacy pipeline: no `stages` in config) |
    | `code_review` + `agent:review` | the review stage: every role in parallel, then `dma review resolve` |
-   | `code_review` + `agent:reviewer` | `reviewer` (legacy) |
    | `code_review` Epic + `agent:team-lead` | epic close-out |
    | `to_do` + `agent:devops`, `agent:sentinel` or `agent:team-lead` | that role, once: what follows is human-driven (`awaiting_ops`, `awaiting_merge`) or the task was a coordination step |
    | `on_hold` | team-lead triage, once: it ends with an analysis and a proposal for the user, who decides. Nothing to continue automatically |
 
 3. **After the stage's result line**, re-read the issue with `dma issue read <KEY>` and route on the new status:
-   - `to_do`, `qa` or `code_review` → next stage, from step 2. A send-back (review → dev) is a stage like any other.
+   - `to_do` or `code_review` → next stage, from step 2. A send-back (review → dev) is a stage like any other.
    - `awaiting_merge`, `awaiting_ops` or `done` → the cycle is complete. Report `◆ <KEY> cycle complete — <status><, PR url when one was opened>`.
    - `on_hold` reached during the run → report `◆ <KEY> parked — <one line from the handoff comment>` and stop. The user decides; `/dma:run <KEY>` then runs the triage.
    - still `in_progress` with an `agent:` label after a clean completion → the role ended without a handoff. Report `✗ <KEY> stalled — <role> finished without moving the task` and stop; the stuck-task pre-flight surfaces it next time.
 
-4. **Round guard.** The review stage's `max_rounds` (config, default 2) ends review ↔ dev ping-pong by handing the task to team-lead, so the cycle ends by the rule above. For the legacy qa/reviewer cycle count the send-backs yourself: after **3**, stop and report.
+4. **Round guard.** The review stage's `max_rounds` (config, default 2) ends review ↔ dev ping-pong by handing the task to team-lead, so the cycle ends by the rule above.
 
 ## Step mode (`/dma:run step [<ISSUE-KEY>]`, role shortcuts)
 
@@ -216,18 +211,16 @@ Every mode runs its stages through these steps; the mode decides only what happe
    - `pipeline` [+ optional key]: synonym of the full cycle.
    - `all`: all mode.
    - `step` [+ optional key]: step mode.
-   - `dev`, `review`, `qa`, `reviewer`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>` [+ optional key]: role shortcut, step mode.
+   - `dev`, `review`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>` [+ optional key]: role shortcut, step mode.
 
 2. Find target task(s):
    - If issue keys given: use `dma issue read <KEY>` on each — determine role from `agent:` label and area from `area:` label.
      - `agent:dev` → role is `dev`.
-     - `agent:qa` → role is `qa`.
-     - `agent:reviewer` → role is `reviewer` (legacy pipeline).
      - `agent:review` → the review stage: every role in `config.yml → stages.review.roles` (default `spec_tests`, `code`).
      - `agent:team-lead` → role is `team-lead`.
      - `agent:sentinel` → role is `sentinel`.
      - `agent:devops` → role is `devops`.
-   - If role-only (`dev`, `review`, `qa`, `reviewer`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>`): `dma issue claim --role <role>`. It resolves the queue from the **Role → queue mapping** table, skips blocked tasks and claims the first available one — steps 5 and 6 below are already done; continue from step 7.
+   - If role-only (`dev`, `review`, `devops`, `sentinel`, `team-lead`, or `<area>/<role>`): `dma issue claim --role <role>`. It resolves the queue from the **Role → queue mapping** table, skips blocked tasks and claims the first available one — steps 5 and 6 below are already done; continue from step 7.
    - Take the **first** result only (unless multiple keys given).
 
 3. If no tasks found, report why and stop.
@@ -238,7 +231,7 @@ Every mode runs its stages through these steps; the mode decides only what happe
 
 6. **Claim the task**: `dma issue claim <KEY>` (for every role). On `CLAIM_FAILED` (another runner claimed it first), drop this task and pick the next one. If the queue is now empty, report "board contended, nothing else to take" and stop. On success, the command prints the full task data — no separate read needed.
 
-7. **Prepare the work area** (dev / qa / reviewer / devops / sentinel Mode: task / team-lead epic close-out).
+7. **Prepare the work area** (dev / the review roles / devops / sentinel Mode: task / team-lead epic close-out).
    ```
    dma workspace prepare <ISSUE-KEY>
    ```
@@ -250,7 +243,7 @@ Every mode runs its stages through these steps; the mode decides only what happe
 
     The spawn prompt is closed: exactly the fields shown below, nothing appended — no "verification focus", no commands to run, no per-task hints. Everything the agent needs is in the issue, the area config, and its charter; a runtime gate belongs to `area.yml.test_command` (dev runs it, team-lead re-runs it at close-out), never to a prompt line — QA in particular is static-only and treats such a line as a scope leak.
 
-    - `dev`/`qa`/`reviewer`:
+    - `dev`:
       ```
       Agent(
         subagent_type="dma:<role>",

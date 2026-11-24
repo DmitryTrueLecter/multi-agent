@@ -11,7 +11,6 @@ Make the following `dma board list` calls and present a summary:
 1. **Overview** — run these 7 queries in parallel and combine:
    - `dma board list --status <statuses.in_progress>`
    - `dma board list --status <statuses.on_hold>`
-   - `dma board list --status <statuses.qa>`
    - `dma board list --status <statuses.code_review>`
    - `dma board list --status <statuses.to_do>`
    - `dma board list --status <statuses.awaiting_merge>`
@@ -27,7 +26,7 @@ Make the following `dma board list` calls and present a summary:
 
 5. **In progress** — from the `in_progress` results: group by `agent:` label (shows who is doing what right now).
 
-6. **QA** and **Code Review** — list from the `qa` and `code_review` result sets (key, summary, area/agent labels).
+6. **Code Review** — list from the `code_review` result set (key, summary, area/agent labels).
 
 7. **Next up** — from the `to_do` results: list tasks ready to launch (blocking links all `done`), grouped by agent — `agent:team-lead` (coordination — surface first), `agent:dev`, `agent:devops`.
 

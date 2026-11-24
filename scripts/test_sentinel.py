@@ -95,25 +95,25 @@ def test_a_flag_lands_in_the_sentinel_queue(dma, jira):
 
 def test_the_summary_carries_the_type_and_the_problem(dma, jira):
     result = dma("flag", "ENV-FRICTION", "hook blocks the prescribed command",
-                 "--where", "hooks/bash_safety.py", "--reporter", "qa")
+                 "--where", "hooks/bash_safety.py", "--reporter", "spec_tests")
     key = created_key(result)
     created = [b for (m, p, b) in jira.writes() if p == "/rest/api/2/issue"][0]
     assert created["fields"]["summary"] == "[ENV-FRICTION] hook blocks the prescribed command"
     assert "**Where:** hooks/bash_safety.py" in created["fields"]["description"]
-    assert "**Reporter:** qa" in created["fields"]["description"]
+    assert "**Reporter:** spec_tests" in created["fields"]["description"]
 
 
 def test_optional_context_is_included_when_given(dma, jira):
     dma("flag", "PATTERN-REPEAT", "same bounce twice", "--where", "agents/dev.md",
-        "--reporter", "reviewer", "--originating", "T-77", "--details", "both times on step 5")
+        "--reporter", "code", "--originating", "T-77", "--details", "both times on step 5")
     created = [b for (m, p, b) in jira.writes() if p == "/rest/api/2/issue"][0]
     body = created["fields"]["description"]
     assert "**Originating:** T-77" in body and "**Details:** both times on step 5" in body
 
 
 def test_details_can_come_on_stdin(dma, jira):
-    dma("flag", "PROMPT-INCOMPLETE", "no path for this case", "--where", "agents/qa.md",
-        "--reporter", "qa", "--details", "-", stdin="line one\nline two")
+    dma("flag", "PROMPT-INCOMPLETE", "no path for this case", "--where", "agents/spec_tests.md",
+        "--reporter", "spec_tests", "--details", "-", stdin="line one\nline two")
     created = [b for (m, p, b) in jira.writes() if p == "/rest/api/2/issue"][0]
     assert "line one\nline two" in created["fields"]["description"]
 

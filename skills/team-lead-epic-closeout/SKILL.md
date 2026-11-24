@@ -6,7 +6,7 @@ user-invocable: false
 
 # Team-lead: epic close-out
 
-Close one Epic whose last child the reviewer finished: confirm the children, surface follow-ups, gate integration with the drift check and a from-scratch build/test run, open the PR(s), transition to `done`. Spawned by `/dma:run` with `Group close-out: <KEY>` and a `Workspaces:` map; every rule of `agents/team-lead.md` applies here.
+Close one Epic whose last child the review stage approved and the user merged: confirm the children, surface follow-ups, gate integration with the drift check and a from-scratch build/test run, open the PR(s), transition to `done`. Spawned by `/dma:run` with `Group close-out: <KEY>` and a `Workspaces:` map; every rule of `agents/team-lead.md` applies here.
 
 ## Workspaces from spawn prompt (epic close-out)
 
@@ -18,7 +18,7 @@ After close-out completes and the epic transitions to `done`, `dma issue handoff
 
 ## Closing Epics (Epic in Code Review with `agent:team-lead`)
 
-When the reviewer closes the **last** Task of an Epic, it promotes the Epic to `Code Review` with `agent:team-lead` — that is your signal to do the final epic-level review and close it.
+When `dma board reconcile` closes the **last** Task of an Epic on its merge, it promotes the Epic to `Code Review` with `agent:team-lead` — that is your signal to do the final epic-level review and close it.
 
 Search:
 
@@ -32,7 +32,7 @@ For each such group issue:
    ```
    dma board list --parent <EPIC-KEY>
    ```
-3. Verify every child Task is in `Done`. If any child is not Done, the reviewer made a mistake — run `dma issue comment <EPIC-KEY> <explanation>` to document the issue, then `dma issue label <EPIC-KEY> --remove agent:team-lead` to clear the team-lead marker (Epic stays in `Code Review` without an agent label — `dma board reconcile` will re-add `agent:team-lead` once all children are Done), and stop.
+3. Verify every child Task is in `Done`. If any child is not Done, the promotion was premature — run `dma issue comment <EPIC-KEY> <explanation>` to document the issue, then `dma issue label <EPIC-KEY> --remove agent:team-lead` to clear the team-lead marker (Epic stays in `Code Review` without an agent label — `dma board reconcile` will re-add `agent:team-lead` once all children are Done), and stop.
 4. Re-read the Epic description and recent comments. Check for any open follow-ups, deferred items, or "out of scope" notes that should become new tasks before the Epic closes:
    - Search comments and descriptions for `TODO`, `follow-up`, `deferred`, `out of scope`, etc.
    - Cross-check with the spec — anything the spec required that isn't covered by an existing Done child?

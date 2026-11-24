@@ -67,7 +67,7 @@ No check in this stage has an auto-fix — every value here carries user-choice 
 - **HC-CFG-004** — `tasks.team_key` and `tasks.project` set.
   - Severity: CRITICAL. Detection: non-empty strings. Manual fix: set in `config.yml`.
 
-- **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `qa`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `dma sentinel flag` refuses to file — every agent's flag path is dead.
+- **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `dma sentinel flag` refuses to file — every agent's flag path is dead.
   - Severity: CRITICAL. Detection: key presence + value non-empty.
   - Manual fix: add missing keys with chosen display names.
 
@@ -93,7 +93,7 @@ For each subdirectory `<area>` under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/`.
 - **HC-AREA-002** — `dev.yml` parses and has `role`, `context`, `write`.
   - Severity: WARN. Manual fix: route through architect.
 
-- **HC-AREA-003** — `qa.yml` exists for the area.
+- **HC-AREA-003** — `qa.yml` exists for the area (the `spec_tests` role reads its `checks` and `edge_cases`).
   - Severity: WARN. Manual fix: decide whether QA is enforced; if yes, route through architect.
 
 - **HC-AREA-004** — `dev.yml → write` covers the tests the area runs: the test path `area.yml → test_command` names (its last path argument, e.g. `tests/integration/apps/api` in `… pytest tests/integration/apps/api`) matches at least one `write` glob. Without it the write hook denies the dev its own tests and every test task escalates to team-lead.
@@ -127,7 +127,7 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
   - Detection: `dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
   - Manual fix: create the missing status in the tracker, or correct the display name in `config.yml`.
 
-- **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:devops`, `agent:team-lead`, `needs-decision`, plus `agent:review` when `config.yml → stages.review` is declared and `agent:qa`, `agent:reviewer` otherwise (the legacy pipeline).
+- **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:review`, `agent:devops`, `agent:team-lead`, `needs-decision`.
   - Severity: WARN per missing label.
   - Detection: `dma board list --label <label>` per label. Exit 0 means the tracker knows it, whatever the result count; a non-zero exit naming the label means it does not.
   - Manual fix: create the missing label. On `linear` a label is created on first use by `dma issue create` / `dma issue handoff`, so a missing one there is only a warning about spelling.

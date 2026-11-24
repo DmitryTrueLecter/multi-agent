@@ -118,7 +118,7 @@ If both `Issue:` and `Mode: consultation` are present, treat as Mode A and put t
 9. **Run `## Pre-handoff self-review`.** Fix anything it surfaces.
 
 10. **Hand off by PR presence.**
-    - PR opened → `dma issue handoff <ISSUE-KEY> awaiting_merge <summary>`. `dma board reconcile` closes it to `done` on merge, like a dev/reviewer PR. Summary: the PR URL, the runbook TL;DR if any, and `Local checkout: just task <ISSUE-KEY>`.
+    - PR opened → `dma issue handoff <ISSUE-KEY> awaiting_merge <summary>`. `dma board reconcile` closes it to `done` on merge, like a review-stage PR. Summary: the PR URL, the runbook TL;DR if any, and `Local checkout: just task <ISSUE-KEY>`.
     - No PR (runbook-only) → `dma issue handoff <ISSUE-KEY> awaiting_ops <summary>`. No `agent:` owner while it waits on you; the user runs `dma issue handoff <ISSUE-KEY> done <closing-note>` after executing it. Summary: "No file changes — runbook only." and the runbook TL;DR. Do not transition to `done` yourself.
 
 ## Mode B — consultation

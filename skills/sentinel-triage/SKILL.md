@@ -17,7 +17,7 @@ Process the Sentinel flag queue: per flag, read the cited location, classify, pr
    b. When `where` names an area, read `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml`, then every `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/solutions/*.md` whose IF-condition that area meets.
    c. Read `where` — that section plus the minimum adjacent context — and its consumer: the agent prompt that applies the fragment (`${CLAUDE_PLUGIN_ROOT}/agents/sentinel/area-config-schema.md → ## Field reference` names the reader per `area.yml` field; for a prompt section, the step that applies it). Confirm the defect is still present in the current file and in the code it governs. Read nothing beyond that.
    d. Type-specific reads:
-      - `RULE-CONTRADICTION` → the paired enforcement: the `check_commands` or `review_checks` entry in `areas/<area>/area.yml`, or the sweep in `${CLAUDE_PLUGIN_ROOT}/agents/code.md` (`agents/reviewer.md` on the legacy pipeline).
+      - `RULE-CONTRADICTION` → the paired enforcement: the `check_commands` or `review_checks` entry in `areas/<area>/area.yml`, or the sweep in `${CLAUDE_PLUGIN_ROOT}/agents/code.md`.
       - `ARCH-ROLE-GAP` / `ARCH-ROLE-OVERLAP` → the one or two agent files the flag implicates, plus `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/agent-roles.md`.
       - `ENV-FRICTION` → `${CLAUDE_PLUGIN_ROOT}/hooks/` and `${CLAUDE_PROJECT_DIR}/.claude/settings*.json` for the rule blocking the prescribed command.
       - A flag touching labels, statuses, or queues → `${CLAUDE_PLUGIN_ROOT}/agents/sentinel/status-invariants.md`.

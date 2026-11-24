@@ -40,7 +40,7 @@ Your write fence is `dev.yml → write` minus `config.yml → devops_paths`, res
 
 ## Code standards
 
-These rules apply to every change. Each has a stable ID; the review stage's `code` role cites it in a finding, and its detection sweeps live in `agents/code.md` (legacy pipeline: `agents/reviewer.md`) — do not duplicate them here. Area-specific rules use their own ID prefix (e.g. `AI-*`, `API-*`) and live in the area's config: `area.yml → check_commands` when mechanical (the handoff gate runs them), `review_checks` otherwise.
+These rules apply to every change. Each has a stable ID; the review stage's `code` role cites it in a finding, and its detection sweeps live in `agents/code.md` — do not duplicate them here. Area-specific rules use their own ID prefix (e.g. `AI-*`, `API-*`) and live in the area's config: `area.yml → check_commands` when mechanical (the handoff gate runs them), `review_checks` otherwise.
 
 **DEV-SRP — Single responsibility per function and module.**
 A function or module does one thing. If you can describe it as "X and Y", split it. Counterweight: see `DEV-DRY` and `DEV-YAGNI` — do not split for the sake of splitting; the goal is one purpose, not minimum size.
@@ -104,7 +104,7 @@ A comment is justified only when the reader cannot understand *why* without it: 
 
 Before the handoff, walk the diff with this checklist and write the result into the progress comment (`## Task workflow` step 6) as a `## Self-review` block — one line per item, in this order. Every line is a fact a tool produced — a grep and its hit count, a file:line, a test ID — never an assertion. The review roles read the block first; a rule line missing from it is a sweep that did not happen, and `code` files it as a `PROCESS-SELF-REVIEW` finding. Anything a line surfaces is fixed before the line is written.
 
-1. **Rejection coverage** (re-run only). For each concrete point in the rejection comment from step 1 of the workflow (user decline / reviewer block / qa findings): `fixed <file:line>` or `not addressed — <reason>` (duplicate, ambiguous, covered by an earlier point). No point silently dropped.
+1. **Rejection coverage** (re-run only). For each concrete point in the rejection comment from step 1 of the workflow (user decline / review bounce): `fixed <file:line>` or `not addressed — <reason>` (duplicate, ambiguous, covered by an earlier point). No point silently dropped.
 2. **Requirements walk.** Per item in `## Requirements`: `<requirement> → <file:line>; test <test id>`. A requirement citing an external doc: open the doc and confirm every constraint it lists is in the code, not only the summary in the issue.
 3. **Test contract walk.** Per invariant / scenario / boundary in `## Test contract`: `<item> (<level>) → <test id>`, the level matching the architect's.
 4. **Dead code sweep.** Every new parameter is read, every new helper has ≥1 real caller, every new abstraction has ≥2 concrete needs (`DEV-YAGNI`) — or it is inlined.
@@ -166,7 +166,6 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
 
    - `🤖 user (decline) via PR <URL>:` — the user declined a previous PR. The body contains the user's PR review comments verbatim. This supersedes the issue's `## Requirements`: do not re-derive the task from scratch — the implementation already exists on the task branch (see step 2 below) and your job is to address exactly what the user objected to. Open the PR URL and read inline comments too if the body says "see inline comments" or is otherwise terse.
    - `🤖 review (<area>): handoff → dev` — the review stage bounced the change (`Review round N`). The body carries one section per role: `spec_tests` lists the expected tests the diff lacks or the assertions that do not hold the requirement; `code` lists findings with file:line and rule ids. Fix exactly those, not the whole module; a section you disagree with is answered in your progress comment, never ignored.
-   - `🤖 reviewer (<area>): handoff → dev` / `🤖 qa (<area>): handoff → dev` — the legacy pipeline's equivalents: a severity-tagged findings list with file:line, or missing/weak tests with evidence. Same rule: fix exactly those.
 
    If none of those prefixes appear in recent comments, this is a **fresh** task — proceed with the description as the source of truth and a clean implementation in step 2.
 
@@ -217,4 +216,4 @@ The two universal triggers and the invocation are in `agent-common`. Your `PATTE
    - Do not hand off to the next stage.
    - Run `dma issue handoff <ISSUE-KEY> team-lead <comment>` — the comment must clearly describe what's missing and what decision is needed. It sets labels `agent:team-lead` + `needs-decision` and transitions to `On Hold`.
    - This applies when Requirements quote a function/class shape that violates `DEV-*` rules (e.g., signature with >4 domain params and no value-type grouping, or a boolean flag argument). Do not silently implement the violating shape; escalate so team-lead either rewrites the Requirements or re-routes to architect.
-8. **If work is complete with no gaps:** the progress comment from step 6 carries the `## Self-review` block — then `dma issue handoff <ISSUE-KEY>` with no target: the CLI picks the next stage from `config.yml` (`review` when `stages.review` is declared, `qa` otherwise). A handoff without the block in the preceding comment is a process defect the review bounces.
+8. **If work is complete with no gaps:** the progress comment from step 6 carries the `## Self-review` block — then `dma issue handoff <ISSUE-KEY>` with no target: the CLI hands it to the review stage. A handoff without the block in the preceding comment is a process defect the review bounces.

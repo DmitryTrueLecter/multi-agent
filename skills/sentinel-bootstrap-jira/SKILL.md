@@ -37,7 +37,6 @@ This is required because `mcp__atlassian__jira_transition_issue` takes a numeric
        transitions:
          to_do: <id or ?>
          in_progress: <id or ?>
-         qa: <id or ?>
          code_review: <id or ?>
          on_hold: <id or ?>
          awaiting_merge: <id or ?>

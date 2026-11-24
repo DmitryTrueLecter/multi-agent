@@ -26,11 +26,11 @@ Write the description (Markdown with Purpose, Requirements, References sections)
 - `--blocks`: (optional) issues this one blocks
 - `--description @<file>`: the body from a file, so Markdown with tables and pipes survives
 - `--state <key>`: (optional) overrides where the issue starts; by default the
-  `agent:<role>` label decides (`agent:qa` → the qa queue) and anything else starts in `to_do`
+  `agent:<role>` label decides (`agent:review` → the review stage) and anything else starts in `to_do`
 
 **Both labels are REQUIRED on every Task issue. Never skip any.**
 - `area:<area>` — permanent area label, never changes (e.g. `area:ai`, `area:core`, `area:api`)
-- `agent:<role>` — current assignee, changes on handoff (e.g. `agent:dev` → `agent:qa` → `agent:reviewer`)
+- `agent:<role>` — current assignee, changes on handoff (e.g. `agent:dev` → `agent:review`)
 
 ### Issue description format
 
@@ -48,15 +48,15 @@ Architectural tests that must accompany the implementation — invariants, end-t
 Links to spec sections, existing code to follow.
 ```
 
-**Rule:** if you spawned an architect for this task, the `## Test contract` section is mandatory in the issue description and must match what the architect produced. Dropping it silently disconnects the architectural intent from what dev/qa verify — that is the gap this section exists to close.
+**Rule:** if you spawned an architect for this task, the `## Test contract` section is mandatory in the issue description and must match what the architect produced. Dropping it silently disconnects the architectural intent from what dev and spec_tests verify — that is the gap this section exists to close.
 
 **Rule:** Audit the Requirements text against `DEV-*` rules before publishing. The architect's Recommendation specifies field sets and semantics (per `agents/architect.md → ## Output format`); the issue Requirements describe the same. When the architect's output contains a literal call-site signature that violates DEV-FN-SHAPE (domain inputs >4 without value-type grouping, boolean flag arguments) or another `DEV-*` rule, rewrite it before publishing — name the field set and let dev pick the rule-compliant call shape.
 
 **Rule:** Any fixture, sample input, or captured payload a Task's `## References` or `## Test contract` depends on must be committed — to the repo, or to the Epic branch for Epic-scoped work — before you queue the Task. A machine-local or gitignored path is unreachable from the agent's worktree, so a test built from it is impossible or fabricated; commit the source (trimmed to what the contract needs) and reference the committed path.
 
-**Rule:** Author every file path in the description repo-relative — the path as it reads from the repo root — never absolute (no leading `${CLAUDE_PROJECT_DIR}`, no machine path). Dev/qa/reviewer consume the description under a worktree checkout, not the repo root; an absolute path resolves to the wrong tree.
+**Rule:** Author every file path in the description repo-relative — the path as it reads from the repo root — never absolute (no leading `${CLAUDE_PROJECT_DIR}`, no machine path). Dev and the review roles consume the description under a worktree checkout, not the repo root; an absolute path resolves to the wrong tree.
 
-**Rule:** Register any runtime or format gate that matters at final verification — a test run, a build, a format or lint check, a mechanical grep invariant — with its owner; never inline it as a `Verify:` / `Run:` command directive in the Task body. The owners are `area.yml` `test_command` / `build_command` (re-run at epic close-out per `dma:team-lead-epic-closeout`), `area.yml` `review_checks` (enforced by reviewer), and CI. Before writing such a directive, check whether one of these owners already holds the gate: if so, drop it as a duplicate; if the gate is genuinely needed and unowned, register it with the owner — route the `area.yml` / `review_checks` change through sentinel per `agents/team-lead/rule-lifecycle.md` — not into the description. Keep the description to what to build (`## Requirements`) and what must be tested (`## Test contract`); it never carries commands a role must execute, and QA is static-only and cannot run them.
+**Rule:** Register any runtime or format gate that matters at final verification — a test run, a build, a format or lint check, a mechanical grep invariant — with its owner; never inline it as a `Verify:` / `Run:` command directive in the Task body. The owners are `area.yml` `test_command` / `build_command` (re-run at epic close-out per `dma:team-lead-epic-closeout`), `area.yml` `check_commands` (the handoff gate) and `review_checks` (read by the code role), and CI. Before writing such a directive, check whether one of these owners already holds the gate: if so, drop it as a duplicate; if the gate is genuinely needed and unowned, register it with the owner — route the `area.yml` / `review_checks` change through sentinel per `agents/team-lead/rule-lifecycle.md` — not into the description. Keep the description to what to build (`## Requirements`) and what must be tested (`## Test contract`); it never carries commands a role must execute, and the review roles are static-only and cannot run them.
 
 ### Dependencies
 
@@ -74,7 +74,7 @@ Pass `--parent <EPIC-KEY>` when creating Tasks — the command links the Task to
 2. **Task names must be specific.** Anyone reading the board should understand what the task produces without opening it.
 3. **Each task has a purpose.** Write WHY this task exists. Without this, QA cannot verify correctness.
 4. **Requirements in the task, not in the role.** The issue description contains what to build and why. The role contains how to work.
-5. **NO separate QA tasks.** QA reviews the SAME task. When dev finishes, the label changes from `<area>/dev` to `<area>/qa`. One task, one issue.
+5. **No separate review tasks.** The review stage reviews the SAME task: dev's handoff moves it to `code_review` + `agent:review`. One task, one issue.
 6. **Don't over-split.** If two things are always done together, they are one task.
 7. **Don't under-split.** If a task spans multiple areas, split by area. Infrastructure work (Docker, CI/CD, deploy, log shipping) is its own scope: label `area:devops` + `agent:devops`, not an application area. Mixed app + infra goes into separate tasks linked via `blocks:`.
 8. **Inventory cross-area symbol references.** For each draft Task scoped to area `<X>`, scan its Requirements for references to code in any other area — paths matching another area's `paths:` glob (from `areas/<other>/area.yml`) **and the named function / class / module being imported or called**. For each (path, symbol) pair:
@@ -122,7 +122,7 @@ Pass `--parent <EPIC-KEY>` when creating Tasks — the command links the Task to
    - **All green** → proceed to step 6.
    - **Failures exist** → classify each failing test (or group sharing a failure mode) into **fix** / **delete** / **temporarily disable** per the criteria in `dma:team-lead-on-hold` step 4 (the test-rot bullet). File triage tasks against this Epic before any application Task — label `area:<area> agent:dev`, link each as `Blocks` for any application Task whose Requirements touch the rotted file's symbols. Triage tasks land first; application Tasks land after. Do not decompose application work over rotted tests.
 6. **Consult the architect where `## Always delegate to architect` requires it, and pass the document's requirements as `Constraints:`.** Read the verdicts before drafting Tasks. A *holds, with cost* or *does not hold* verdict on a requirement from the analyst's document, or a blocking question only the customer can answer, is a requirements objection — follow `agents/team-lead.md → ## Requirements objection`: write the review block, draft no Task that depends on the contested requirement, continue with the rest, and tell the user the decomposition is partial until the analyst resolves it. `## Test contract` sections come from the same consultations and go into the affected Tasks in step 7.
-7. Create Task issues with `dma issue create task "<summary>" --parent <EPIC-KEY> --labels area:<area>,agent:dev --description @<file>`. The `parent:<EPIC-KEY>` argument is what dev/qa/reviewer use to derive the epic branch. Each Task is scoped to **one area** (and therefore one workspace). Pass `blocks:<KEY>` for any dependency links. Every Task's `## Requirements` traces to a sentence in the Epic description; a requirement that appears in no Task is an omission to fix, and a Task requirement that appears nowhere in the Epic is an invention to remove.
+7. Create Task issues with `dma issue create task "<summary>" --parent <EPIC-KEY> --labels area:<area>,agent:dev --description @<file>`. The `parent:<EPIC-KEY>` argument is what dev and the review roles use to derive the epic branch. Each Task is scoped to **one area** (and therefore one workspace). Pass `blocks:<KEY>` for any dependency links. Every Task's `## Requirements` traces to a sentence in the Epic description; a requirement that appears in no Task is an omission to fix, and a Task requirement that appears nowhere in the Epic is an invention to remove.
 8. Present the decomposition to user for approval.
 9. User launches agents via `/dma:run`. You report progress. When a paused objection resolves, re-read the document, mirror any `Changed after engineering review` edits into the Epic description, and decompose the remaining requirements from step 6.
 

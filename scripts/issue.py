@@ -38,9 +38,7 @@ MCP_PATH = os.path.join(PROJECT_DIR, ".mcp.json")
 # leaves behind. `done`, `awaiting_merge` and `awaiting_ops` have no agent owner.
 HANDOFF_TARGETS = {
     #  target:          (status key,       new agent label or None)
-    "qa":               ("qa",             "agent:qa"),
-    "reviewer":         ("code_review",    "agent:reviewer"),
-    "review":           ("code_review",    "agent:review"),   # the parallel review stage (stages.review)
+    "review":           ("code_review",    "agent:review"),   # the review stage (scripts/stages.py)
     "dev":              ("to_do",          "agent:dev"),
     "devops":           ("to_do",          "agent:devops"),
     "team-lead":        ("on_hold",        "agent:team-lead"),
@@ -48,21 +46,16 @@ HANDOFF_TARGETS = {
     "awaiting_ops":     ("awaiting_ops",   None),
     "done":             ("done",           None),
 }
-DEFAULT_FORWARD = {"dev": "review", "qa": "reviewer", "reviewer": "awaiting_merge", "devops": "awaiting_ops"}
+DEFAULT_FORWARD = {"dev": "review", "devops": "awaiting_ops"}
 
 # Queue priority for `claim --role` / `claim --any`, in the order commands/run.md
-# walks them: (role, status key, issue type). `to_do` entries for reviewer/qa exist
-# because the stuck-task pre-flight can roll a claimed task back to `to_do`.
+# walks them: (role, status key, issue type).
 QUEUES = [
     ("team-lead", "on_hold",     "task"),
     ("team-lead", "to_do",       "task"),
     ("sentinel",  "to_do",       "task"),
     ("team-lead", "code_review", "group"),
-    ("review",    "code_review", "task"),   # the parallel review stage (stages.review)
-    ("reviewer",  "code_review", "task"),
-    ("reviewer",  "to_do",       "task"),
-    ("qa",        "qa",          "task"),
-    ("qa",        "to_do",       "task"),
+    ("review",    "code_review", "task"),   # the review stage (scripts/stages.py)
     ("dev",       "to_do",       "task"),
     ("devops",    "to_do",       "task"),
 ]
@@ -71,7 +64,7 @@ BLOCKED_BY = "is blocked by"
 # Where a new issue starts when the caller does not say: the queue that role picks
 # from, per commands/run.md "Role → queue mapping". `on_hold` and `code_review` are
 # transition targets for team-lead, not create targets — ask for them with --state.
-ROLE_START = {"qa": "qa", "reviewer": "code_review", "review": "code_review", "team-lead": "to_do",
+ROLE_START = {"review": "code_review", "team-lead": "to_do",
               "dev": "to_do", "devops": "to_do", "sentinel": "to_do"}
 
 

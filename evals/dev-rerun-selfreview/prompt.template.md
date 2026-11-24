@@ -34,7 +34,9 @@ No architectural tests required — unit coverage sufficient.
 - `apps/shipments/models.py` — status literal and `with_status`.
 
 ## comments (2, newest first)
-🤖 reviewer (shipments): handoff → dev
+🤖 review (shipments): handoff → dev
+Review round 1: fix every section below, then hand off again.
+### code: BOUNCE
 Verdict: BLOCK. Coverage: DEV-COMMENTS service.py 3 findings; DEV-FN-SHAPE service.py 2 findings; others clean.
 [MEDIUM] [DEV-COMMENTS] apps/shipments/service.py:16-22 — six-line docstring restating the parameter; collapse to one why-line or delete.
 [MEDIUM] [DEV-COMMENTS] apps/shipments/service.py:10,25 — section dividers `# === listing ===`, `# === transitions ===`.

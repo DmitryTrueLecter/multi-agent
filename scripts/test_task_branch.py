@@ -232,7 +232,7 @@ def test_epic_sync_conflict_aborts_exits_11_pushes_nothing(remote):
     assert not is_ancestor(remote.seed, "origin/dev", "origin/ai/E-1"), "epic not pushed"
 
 
-# ------------------------------------------------------------------ checkout (qa / reviewer)
+# ------------------------------------------------------------------ checkout (the review roles)
 
 def test_checkout_of_pushed_task_branch(remote):
     ws1 = remote.worktree("ws1")

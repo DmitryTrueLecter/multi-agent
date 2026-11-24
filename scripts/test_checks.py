@@ -131,7 +131,7 @@ def test_checks_with_none_declared_is_a_no_op(dma, project):
 def test_handoff_is_refused_while_a_check_fails(dma, project, jira):
     area_yml(project, ["grep -q nope ok.txt"])
     worktree(project)
-    result = dma("issue", "handoff", "T-1", "qa", "done")
+    result = dma("issue", "handoff", "T-1", "review", "done")
     assert result.returncode == 5
     assert "CHECKS_FAILED T-1" in result.stderr
     assert jira.writes() == [], "refused before any tracker write"
@@ -141,9 +141,9 @@ def test_handoff_is_refused_while_a_check_fails(dma, project, jira):
 def test_handoff_proceeds_when_checks_pass(dma, project, jira):
     area_yml(project, ["test -f ok.txt"])
     worktree(project)
-    result = dma("issue", "handoff", "T-1", "qa", "done")
+    result = dma("issue", "handoff", "T-1", "review", "done")
     assert result.returncode == 0, result.stderr
-    assert jira.status_of("T-1") == "QA"
+    assert jira.status_of("T-1") == "Code Review"
 
 
 def test_handoff_to_team_lead_is_never_gated(dma, project, jira):
@@ -156,15 +156,15 @@ def test_handoff_to_team_lead_is_never_gated(dma, project, jira):
 
 def test_handoff_without_a_worktree_is_not_gated(dma, project, jira):
     area_yml(project, ["false"])
-    result = dma("issue", "handoff", "T-1", "qa", "done")
-    assert result.returncode == 0, result.stderr
-    assert jira.status_of("T-1") == "QA"
-
-
-def test_handoff_from_qa_is_not_gated(dma, project, jira):
-    area_yml(project, ["false"])
-    worktree(project)
-    jira.issues["T-1"]["labels"] = ["area:backend", "agent:qa"]
-    result = dma("issue", "handoff", "T-1", "reviewer", "approved")
+    result = dma("issue", "handoff", "T-1", "review", "done")
     assert result.returncode == 0, result.stderr
     assert jira.status_of("T-1") == "Code Review"
+
+
+def test_handoff_from_the_review_stage_is_not_gated(dma, project, jira):
+    area_yml(project, ["false"])
+    worktree(project)
+    jira.issues["T-1"]["labels"] = ["area:backend", "agent:review"]
+    result = dma("issue", "handoff", "T-1", "awaiting_merge", "approved")
+    assert result.returncode == 0, result.stderr
+    assert jira.status_of("T-1") == "Awaiting Merge"

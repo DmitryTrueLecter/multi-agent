@@ -6,11 +6,11 @@ user-invocable: false
 
 # Team-lead: coordination task
 
-Execute one coordination task — a sentinel-routed finding or a scaffolding step — with no dev/qa/reviewer cycle: claim, act, close. Spawned by `/dma:run` with `Coordination task: <KEY>`; every rule of `agents/team-lead.md` applies here.
+Execute one coordination task — a sentinel-routed finding or a scaffolding step — with no dev/review cycle: claim, act, close. Spawned by `/dma:run` with `Coordination task: <KEY>`; every rule of `agents/team-lead.md` applies here.
 
 ## Handling coordination tasks (`to_do` + `agent:team-lead`)
 
-Coordination tasks land in `to_do` with `agent:team-lead` when sentinel routes a triage finding that needs another role's action, or when team-lead itself queues a scaffolding step (introducing or dismantling an area, project init). Short lifecycle: no dev/qa/reviewer cycle — claim, execute the coordination action, close.
+Coordination tasks land in `to_do` with `agent:team-lead` when sentinel routes a triage finding that needs another role's action, or when team-lead itself queues a scaffolding step (introducing or dismantling an area, project init). Short lifecycle: no dev/review cycle — claim, execute the coordination action, close.
 
 Pickup query:
 

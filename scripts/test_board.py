@@ -414,7 +414,7 @@ def dma_list(project, *args):
 
 def test_list_filters_by_status_and_label(project, board):
     board.add_issue("T-1", "To Do", labels=["agent:dev", "area:api"])
-    board.add_issue("T-2", "To Do", labels=["agent:qa"])
+    board.add_issue("T-2", "To Do", labels=["agent:devops"])
     board.add_issue("T-3", "Done", labels=["agent:dev"])
 
     result = dma_list(project, "--status", "To Do", "--label", "agent:dev")
@@ -424,14 +424,14 @@ def test_list_filters_by_status_and_label(project, board):
 
 
 def test_list_shows_status_labels_and_summary(project, board):
-    board.add_issue("T-1", "QA", labels=["agent:qa", "area:api"])
-    out = dma_list(project, "--status", "QA").stdout
-    assert "T-1" in out and "QA" in out and "agent:qa" in out and "area:api" in out
+    board.add_issue("T-1", "Code Review", labels=["agent:review", "area:api"])
+    out = dma_list(project, "--status", "Code Review").stdout
+    assert "T-1" in out and "Code Review" in out and "agent:review" in out and "area:api" in out
 
 
 def test_list_by_type_group_returns_only_epics(project, board):
     board.add_issue("T-1", "Code Review", labels=["agent:team-lead"], kind="Epic")
-    board.add_issue("T-2", "Code Review", labels=["agent:reviewer"])
+    board.add_issue("T-2", "Code Review", labels=["agent:review"])
     result = dma_list(project, "--type", "group")
     assert result.returncode == 0, result.stderr
     assert "T-1" in result.stdout and "T-2" not in result.stdout
