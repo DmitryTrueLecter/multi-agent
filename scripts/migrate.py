@@ -292,11 +292,17 @@ def step_credentials(project_dir, dry_run):
     import creds as creds_module
 
     mcp_path = os.path.join(project_dir, ".mcp.json")
+    env_path = creds_module.env_file(project_dir)
     if not os.path.exists(mcp_path):
-        print("credentials: no MCP config, skipped")
+        # Absent, or hidden from this process by the project's own deny rule once
+        # the floor is in place — in a Claude session the file reads as missing.
+        if os.path.exists(env_path):
+            print(f"credentials: already in {env_path}; the MCP config is not readable from here, nothing to do")
+        else:
+            print("credentials: no readable MCP config, skipped (run `just dma migrate credentials` from a terminal "
+                  "if the project has one with secrets in it)")
         return
     mcp = read_json(mcp_path)
-    env_path = creds_module.env_file(project_dir)
     moved, changes = {}, []
     for server in ("atlassian", "linear"):
         env = ((mcp.get("mcpServers") or {}).get(server) or {}).get("env") or {}
