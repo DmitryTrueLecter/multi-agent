@@ -16,7 +16,7 @@ DMA = os.path.join(ROOT, "bin", "dma")
 def project(tmp_path):
     area = tmp_path / ".claude" / "dma" / "areas" / "backend"
     area.mkdir(parents=True)
-    (tmp_path / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n")
+    (tmp_path / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n")
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     worktree = tmp_path / ".worktrees" / "T-1"
     worktree.mkdir(parents=True)

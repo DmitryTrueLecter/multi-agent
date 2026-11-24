@@ -71,8 +71,6 @@ def reports_this_round(comments):
 
 def cmd_report(tracker, config, key, argv):
     stage = stages.review(config)
-    if stage is None:
-        issue.die("config.yml has no `stages.review`: the legacy pipeline hands off with `dma issue handoff`")
     options = parse_options(argv, ("--role", "--verdict", "--body-file", "--body"))
     role, verdict = options.get("--role"), (options.get("--verdict") or "").lower()
     if role not in stage["roles"]:
@@ -101,8 +99,6 @@ def cmd_report(tracker, config, key, argv):
 
 def cmd_resolve(tracker, config, key):
     stage = stages.review(config)
-    if stage is None:
-        issue.die("config.yml has no `stages.review`: nothing to resolve on the legacy pipeline")
     data = tracker.read(key)
     comments = data["comments"]
     round_no = current_round(comments)

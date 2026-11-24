@@ -100,9 +100,9 @@ For each subdirectory `<area>` under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/`.
   - Severity: WARN. Detection: take the last argument of `test_command` that looks like a path (contains `/` or ends in `.py`, `.ts`, `.spec.*`), and fnmatch it and its parent directories against each `write` glob. SKIPPED when `test_command` names no path (the runner picks tests up by convention).
   - Manual fix: add the glob to `dev.yml → write` (sentinel `Mode: migrate` step 5 proposes it).
 
-- **HC-MIG-002** — The mechanical v2 migration has run: `dma migrate all --dry-run` prints `nothing to do` for every step.
-  - Severity: WARN. Detection: run the command, read its output; any step listing a pending change fails the check with that step's name.
-  - Auto-fix: none — `dma migrate all` runs inside sentinel `Mode: migrate`, where its output opens the judgment pass. Manual fix: `/dma:sentinel migrate`.
+- **HC-MIG-002** — `config.yml → schema_version` is the plugin's (`dma schema check` exits 0). Below it every other CLI command refuses with `CONFIG_OUTDATED`, so this is the first thing to fix.
+  - Severity: CRITICAL. Detection: `dma schema check`; its output names the version found and the one the plugin runs.
+  - Auto-fix: none — `dma migrate all` runs inside sentinel `Mode: migrate` (its output opens the judgment pass) and stamps the version last. Manual fix: stop the agents, `/dma:sentinel migrate`, restart them.
 
 - **HC-MIG-003** — Every `${CLAUDE_PROJECT_DIR}/.claude/rules/<area>.md` has been through the judgment pass: none still opens with the `Migrated verbatim from` header `dma migrate rules` writes.
   - Severity: WARN per file. Detection: `grep -l "Migrated verbatim from" ${CLAUDE_PROJECT_DIR}/.claude/rules/*.md`. PASS when the directory is absent.
@@ -127,7 +127,7 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
   - Detection: `dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
   - Manual fix: create the missing status in the tracker, or correct the display name in `config.yml`.
 
-- **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:qa`, `agent:reviewer`, `agent:devops`, `agent:team-lead`, `needs-decision`.
+- **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:devops`, `agent:team-lead`, `needs-decision`, plus `agent:review` when `config.yml → stages.review` is declared and `agent:qa`, `agent:reviewer` otherwise (the legacy pipeline).
   - Severity: WARN per missing label.
   - Detection: `dma board list --label <label>` per label. Exit 0 means the tracker knows it, whatever the result count; a non-zero exit naming the label means it does not.
   - Manual fix: create the missing label. On `linear` a label is created on first use by `dma issue create` / `dma issue handoff`, so a missing one there is only a warning about spelling.

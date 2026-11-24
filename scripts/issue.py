@@ -48,7 +48,7 @@ HANDOFF_TARGETS = {
     "awaiting_ops":     ("awaiting_ops",   None),
     "done":             ("done",           None),
 }
-DEFAULT_FORWARD = {"dev": "qa", "qa": "reviewer", "reviewer": "awaiting_merge", "devops": "awaiting_ops"}
+DEFAULT_FORWARD = {"dev": "review", "qa": "reviewer", "reviewer": "awaiting_merge", "devops": "awaiting_ops"}
 
 # Queue priority for `claim --role` / `claim --any`, in the order commands/run.md
 # walks them: (role, status key, issue type). `to_do` entries for reviewer/qa exist
@@ -372,10 +372,7 @@ def cmd_handoff(tracker, config, key, to_role, body):
     area = area_labels[0][len("area:"):] if area_labels else "-"
 
     if to_role is None:
-        import stages
         to_role = DEFAULT_FORWARD.get(from_role)
-        if from_role == "dev" and stages.enabled(config):
-            to_role = "review"
         if to_role is None:
             die(f"no default forward target for label agent:{from_role} — pass the target explicitly")
     if to_role not in HANDOFF_TARGETS:

@@ -40,7 +40,7 @@ def make_project(tmp_path, with_print=False):
     area_dir.mkdir(parents=True)
     (area_dir / "area.yml").write_text(AREA)
     (area_dir / "dev.yml").write_text("write:\n  - apps/backend/**\nguidelines:\n  - Register jobs in scheduler.py.\n")
-    (tmp_path / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n")
+    (tmp_path / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n")
     (tmp_path / "apps" / "backend").mkdir(parents=True)
     (tmp_path / "apps" / "backend" / "a.py").write_text("print('x')\n" if with_print else "y = 1\n")
     return tmp_path

@@ -4,7 +4,8 @@
     dma migrate launch   [--dry-run]   current launch recipes in .claude/dma/Justfile (auto mode, env file)
     dma migrate credentials [--dry-run] secrets out of the MCP config into ~/.config/dma/<project>/.env
     dma migrate rules    [--dry-run] [--area <name>]   mechanical ENFORCEMENT greps → check_commands, guidelines → .claude/rules
-    dma migrate all      [--dry-run] [--area <name>]   every step above, in order (`--area` scopes the rules step)
+    dma migrate schema   [--dry-run]   stamp config.yml with the plugin's schema_version (the CLI serves the project again)
+    dma migrate all      [--dry-run] [--area <name>]   every step above, in order, schema last (`--area` scopes the rules step)
 
 Every step is additive and idempotent: it never removes a key, never rewrites a
 value the project already set, and a second run reports nothing to do. The
@@ -346,7 +347,30 @@ def step_rules(project_dir, dry_run, only_area=None):
     migrate_rules.step_rules(project_dir, dry_run, datetime.date.today().isoformat(), only_area)
 
 
-STEPS = {"settings": step_settings, "launch": step_launch, "credentials": step_credentials, "rules": step_rules}
+def step_schema(project_dir, dry_run):
+    """Stamp `schema_version` last: every other step has run, and from here the
+    CLI serves the project again (scripts/schema.py)."""
+    import schema
+
+    path = os.path.join(project_dir, ".claude", "dma", "config.yml")
+    if not os.path.exists(path):
+        print("schema: no config.yml, skipped")
+        return
+    with open(path) as f:
+        text = f.read()
+    stamped = schema.stamp(text)
+    if stamped == text:
+        print(f"schema: nothing to do (schema_version {schema.SCHEMA_VERSION})")
+        return
+    print(f"schema: config.yml → schema_version {schema.SCHEMA_VERSION}")
+    if dry_run:
+        return
+    with open(path, "w") as f:
+        f.write(stamped)
+
+
+STEPS = {"settings": step_settings, "launch": step_launch, "credentials": step_credentials,
+         "rules": step_rules, "schema": step_schema}
 
 
 def main(argv):
@@ -363,6 +387,7 @@ def main(argv):
         for name in ("settings", "launch", "credentials"):
             STEPS[name](project_dir, dry_run)
         step_rules(project_dir, dry_run, only_area)
+        step_schema(project_dir, dry_run)
         return 0
     if step not in STEPS:
         print(__doc__.strip(), file=sys.stderr)

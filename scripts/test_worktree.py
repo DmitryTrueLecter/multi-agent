@@ -24,6 +24,7 @@ GIT_ENV = {
 }
 
 BASE_CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T

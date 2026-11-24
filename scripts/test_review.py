@@ -26,6 +26,7 @@ CONFIG = """
 vcs:
   dev_branch: dev
   branch_prefix: "ai/"
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -154,11 +155,13 @@ def test_report_refuses_an_unknown_role_and_an_empty_body(dma, project, jira):
     assert jira.writes() == []
 
 
-def test_report_needs_the_stage_in_config(dma, project, jira):
+def test_report_runs_on_the_default_stage_without_a_stages_block(dma, project, jira):
+    """`stages.review` only overrides the defaults; the review stage is the
+    pipeline whether or not a project writes the block."""
     (project / ".claude" / "dma" / "config.yml").write_text(CONFIG.split("stages:")[0])
     result = report(dma, project, "code", "pass", "x")
-    assert result.returncode == 1
-    assert "stages.review" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert "role=code verdict=PASS" in result.stdout
 
 
 # ------------------------------------------------------------------ resolve

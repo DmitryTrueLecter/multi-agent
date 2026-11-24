@@ -101,6 +101,7 @@ def remote(tmp_path):
 
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T

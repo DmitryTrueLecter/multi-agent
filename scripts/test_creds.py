@@ -30,7 +30,7 @@ def home(tmp_path, monkeypatch):
 def make_project(tmp_path, env):
     project = tmp_path / "proj"
     (project / ".claude" / "dma").mkdir(parents=True)
-    (project / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n")
+    (project / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n")
     (project / MCP_CONFIG).write_text(json.dumps({"mcpServers": {
         "atlassian": {"command": "uvx", "env": env},
         "linear": {"type": "http", "env": {"LINEAR_API_KEY": "lin-secret"}}}}))

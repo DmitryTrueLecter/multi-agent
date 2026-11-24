@@ -23,7 +23,7 @@ def project(tmp_path, monkeypatch):
     for key, value in GIT_ENV.items():
         monkeypatch.setenv(key, value)
     (tmp_path / ".claude" / "dma").mkdir(parents=True)
-    (tmp_path / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n")
+    (tmp_path / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n")
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     worktree = tmp_path / ".worktrees" / "T-1"
     worktree.mkdir(parents=True)
@@ -69,7 +69,7 @@ def test_agent_commits_are_unsigned_by_default(project, monkeypatch):
 
 
 def test_signing_required_but_unavailable_parks_before_committing(project, monkeypatch):
-    (project / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\nvcs:\n  sign_agent_commits: true\n")
+    (project / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\nvcs:\n  sign_agent_commits: true\n")
     monkeypatch.setenv("GNUPGHOME", str(project / "no-keys"))   # an empty keyring cannot sign
     (project / "no-keys").mkdir()
     dma(project, "add", "a.txt")

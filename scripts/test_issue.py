@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 DMA = os.path.join(ROOT, "bin", "dma")
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -154,12 +155,12 @@ def test_comment_does_not_change_status_or_labels(dma, jira):
 
 # ------------------------------------------------------------------ handoff
 
-def test_handoff_defaults_to_the_next_role_in_the_pipeline(dma, jira):
+def test_handoff_defaults_to_the_review_stage(dma, jira):
     result = dma("handoff", "T-1")
     assert result.returncode == 0, result.stderr
-    assert jira.status_of("T-1") == "QA"
-    assert jira.labels_of("T-1") == ["area:backend", "agent:qa"], "area kept, needs-decision dropped"
-    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): handoff → qa", "no body, no filler text"
+    assert jira.status_of("T-1") == "Code Review"
+    assert jira.labels_of("T-1") == ["area:backend", "agent:review"], "area kept, needs-decision dropped"
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): handoff → review", "no body, no filler text"
 
 
 def test_handoff_to_team_lead_adds_needs_decision(dma, jira):
@@ -173,7 +174,7 @@ def test_handoff_to_team_lead_adds_needs_decision(dma, jira):
 def test_handoff_single_argument_that_is_not_a_role_is_the_comment(dma, jira):
     result = dma("handoff", "T-1", "tests added for X")
     assert result.returncode == 0, result.stderr
-    assert jira.status_of("T-1") == "QA"
+    assert jira.status_of("T-1") == "Code Review"
     assert jira.comments_of("T-1")[-1].endswith("tests added for X")
 
 

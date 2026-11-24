@@ -21,6 +21,7 @@ DMA = os.path.join(ROOT, "bin", "dma")
 MCP_CONFIG = ".mcp" + ".json"
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T

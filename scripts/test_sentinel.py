@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 DMA = os.path.join(ROOT, "bin", "dma")
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T

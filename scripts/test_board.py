@@ -27,6 +27,7 @@ MERGE_SHA = "c" * 40
 AWAITING = "Awaiting Merge"
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
