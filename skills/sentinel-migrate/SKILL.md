@@ -8,7 +8,7 @@ user-invocable: false
 
 Finish what `dma migrate` cannot decide. The CLI moves the mechanical part — settings, launch recipe, credentials, the verbatim copy of `guidelines` into `.claude/rules/<area>.md`, the ENFORCEMENT greps that pass today into `check_commands`. This procedure decides, per area and per file, what of the old prose survives, and the default is less. Run via `/dma:sentinel migrate`, one project at a time, never scheduled.
 
-Invocation: `Mode: migrate`, optionally `Area: <name>` — then steps 3–5 run for that area alone and the report covers it alone; step 2 is project-wide either way and is a no-op once run.
+Invocation: `Mode: migrate`, optionally `Area: <name>` — then steps 3–6 run for that area alone and the report covers it alone; steps 2 and 7 are project-wide either way and are no-ops once done.
 
 ## Why the default is deletion
 
@@ -27,7 +27,8 @@ In 735 review comments of one project, one cited an area rule; the agents read t
 4. **ENFORCEMENT clauses left for judgment, per area.** Each "read each hit" clause in `area.yml → review_checks` becomes a `check_commands` entry when a sharper pattern or an exclusion path narrows the hits to violations; stays in `review_checks` for the `code` role when reading the hit is the only way to tell; is deleted when what it guards is gone. Same table, same OK, `Write` `area.yml` — without its `guidelines:` block (step 3).
 5. **Write fence covers the tests, per area.** The test path `area.yml → test_command` names must match a `dev.yml → write` glob (HC-AREA-004); otherwise the write hook denies the dev its own tests. Propose the glob, OK, `Write` `dev.yml` — without its `guidelines:` block (step 3).
 6. **Checks run clean.** `dma checks --area <name>` runs the area's `check_commands` against the project root; every entry added in steps 3–4 must exit 0 there. A failing one is either a real violation in the code — report it with the first hit, do not add the check — or a pattern too broad — narrow it or drop it. A grep over a tree that holds `__pycache__` takes `--include='*.py'`, or a stale `.pyc` fails it.
-7. Print the report. Resolve nothing in the tracker; this mode files no flags.
+7. **Architecture narrative, project-wide.** Skip when `arch.yml → architecture` already holds text. Otherwise write it from the code, not from the old rules: the deployable units and what each owns (the compose or deploy files name them; the CLI entry points name their loops), the direction of dependencies between them (who imports whom), how units coordinate (which tables carry claim contracts, which calls cross a boundary), and for each shared interface in `shared_interfaces` one sentence on who writes and who reads. It describes what is, never what should be; one paragraph per deployable unit plus one on coordination; no rule IDs, no recommendations. Print it, wait for the OK, then `Edit` `arch.yml` to replace the commented placeholder with the `architecture:` key. The section exists for the architect: an empty one makes it reconstruct the structure inside every consultation and, twice in one day on one project, propose a narrative of its own as part of a feature design. Later changes to the text come only through an approved architect recommendation landed in `Mode: structure`.
+8. Print the report. Resolve nothing in the tracker; this mode files no flags.
 
 ## Report format
 
@@ -48,6 +49,9 @@ In 735 review comments of one project, one cited an area rule; the agents read t
 ENFORCEMENT left for judgment: <N> → checks <n>, review_checks <n>, deleted <n>
 Write fence: <ok | added `<glob>`>
 Written: <files, or `pending OK`>
+
+### Architecture
+<`present, untouched` | `written (<n> paragraphs)` | `pending OK`>
 
 ### Summary
 Entries: <kept> kept, <converted> converted, <deleted> deleted. Checks added: <n>, all passing. Files written: <n>. Pending OK: <files>.

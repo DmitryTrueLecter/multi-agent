@@ -3,10 +3,14 @@
 # boundaries, and what forces architect review. Per-area architecture lives in
 # areas/<area>/area.yml; this file is the trunk.
 #
-# A fresh project ships this file with every section empty — that is normal. The
-# architect fills each one as cross-area decisions are made.
+# A fresh project ships this file with every section empty — that is normal.
+# `architecture:` is written by sentinel (Mode: migrate, step 7) from the code:
+# the deployable units, what each owns, the direction of dependencies, how they
+# coordinate. The architect reads it and changes it only through an approved
+# recommendation landed in Mode: structure; it never writes it inside a design.
+# The other sections fill as cross-area decisions are made.
 #
-# architecture: <over-area design narrative — add as decided with the user>
+# architecture: <written by sentinel migrate — see above>
 
 # Contracts that cross area boundaries. A change to any of these ripples to every
 # listed consumer and requires architect review (see escalation_triggers).

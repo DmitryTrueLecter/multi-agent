@@ -49,6 +49,12 @@ The checks `dma:sentinel-healthcheck` runs, stage by stage. Each check declares 
   - Auto-fix: per missing file, `cp ${CLAUDE_PLUGIN_ROOT}/agents/sentinel/templates/product/<name> ${CLAUDE_PROJECT_DIR}/.claude/dma/product/<name>` (template-materialization class; `mkdir -p` the directory first; never overwrites). After materialization, tell the user the files are placeholders the analyst fills in its first conversation.
   - Manual fix: run `bash ${CLAUDE_PLUGIN_ROOT}/install.sh ${CLAUDE_PROJECT_DIR}` — it copies exactly these templates and skips files that exist.
 
+- **HC-FS-012** — `${CLAUDE_PROJECT_DIR}/.claude/dma/arch.yml → architecture` holds text.
+  - Severity: WARN. The architect reads the narrative at bootstrap; with the key absent or empty it reconstructs the structure inside every consultation and, as observed, proposes a narrative of its own as part of a feature design.
+  - Detection: the parsed `arch.yml` has an `architecture` key whose value is a non-empty string. SKIPPED when HC-FS-010 failed.
+  - Auto-fix: none — the text is judgment over the code.
+  - Manual fix: `/dma:sentinel migrate` step 7 writes it from the code on the user's OK.
+
 ## Stage 2 — Config completeness
 
 Read `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` once. All checks operate on the parsed structure. If HC-FS-005 failed, skip the entire stage.
