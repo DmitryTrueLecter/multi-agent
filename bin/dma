@@ -3,5 +3,6 @@
 # hooks/ensure_venv.sh on SessionStart; created here too if it is missing).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-[ -x "$ROOT/.venv/bin/python" ] || "$ROOT/hooks/ensure_venv.sh"
-exec "$ROOT/.venv/bin/python" "$ROOT/scripts/dma.py" "$@"
+"$ROOT/hooks/ensure_venv.sh"
+PY="$ROOT/.venv/bin/python"; [ -x "$ROOT/.venv/Scripts/python.exe" ] && PY="$ROOT/.venv/Scripts/python.exe"
+exec "$PY" "$ROOT/scripts/dma.py" "$@"

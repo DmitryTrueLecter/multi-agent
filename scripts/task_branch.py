@@ -159,13 +159,17 @@ def checkout(workspace, settings, key, epic_key=None, create=False):
         print(git(workspace, "log", "--oneline", f"{settings.remote}/{base}..HEAD"))
         return
 
+    # The branch may be local-only: dev committed but has not pushed yet, or an
+    # earlier attempt stopped before its first push. Either way it is resumed.
+    if local_exists(workspace, task_branch):
+        git(workspace, "checkout", task_branch)
+        if create:
+            print("MODE=rerun")
+        print(f"BASE={base}")
+        print(git(workspace, "diff", "--stat", f"{settings.remote}/{base}...HEAD"))
+        return
+
     if not create:
-        # The branch may be local-only: dev committed but has not pushed yet.
-        if local_exists(workspace, task_branch):
-            git(workspace, "checkout", task_branch)
-            print(f"BASE={base}")
-            print(git(workspace, "diff", "--stat", f"{settings.remote}/{base}...HEAD"))
-            return
         raise Stop(13, f"REF_ABSENT {task_branch} (not local, not on {settings.remote})")
 
     git(workspace, "checkout", "-b", task_branch, "--no-track", f"{settings.remote}/{base}")
@@ -254,7 +258,9 @@ def prepare(workspace, settings, key, epic_key=None):
     integration contract was established when the branch was first cut."""
     task_branch = settings.branch(key)
     git(workspace, "fetch", settings.remote)
-    fresh = not on_remote(workspace, settings.remote, task_branch)
+    # A branch that exists only locally is a resumed attempt, not a fresh one.
+    fresh = (not on_remote(workspace, settings.remote, task_branch)
+             and not local_exists(workspace, task_branch))
     if fresh and epic_key:
         sync_epic(workspace, settings, epic_key)
     checkout(workspace, settings, key, epic_key, create=True)

@@ -20,6 +20,12 @@ import issue as issue_module
 BLOCKED_BY = "is blocked by"
 
 
+def issue_number(key):
+    """`DMI-150` → 150; a key with no numeric tail sorts first."""
+    tail = key.rsplit("-", 1)[-1]
+    return int(tail) if tail.isdigit() else -1
+
+
 class TrackerError(Exception):
     pass
 
@@ -265,19 +271,21 @@ class LinearTracker:
 
     def search(self, status=None, status_not=None, label=None, labels=None, parent=None,
                kind=None, exclude_key=None, oldest_first=False):
-        # `kind` has no counterpart: Linear has one issue type, and the grouping
-        # this system calls a group is a parent issue.
+        # Linear has one issue type; the grouping this system calls a group is a
+        # parent issue, so `kind` filters on whether the issue has sub-issues.
         rows = self.api.search(status=status, status_not=status_not,
                                labels=([label] if label else []) + list(labels or []),
                                parent=parent, project=self.project if not parent else None,
-                               exclude_key=exclude_key)
+                               exclude_key=exclude_key, kind=kind)
         found = [{"key": r["identifier"],
                   "title": r.get("title", ""),
                   "status": r["state"]["name"],
                   "labels": [n["name"] for n in r["labels"]["nodes"]],
                   "parent": (r.get("parent") or {}).get("identifier")}
                  for r in rows]
-        return sorted(found, key=lambda r: r["key"]) if oldest_first else found
+        # Identifiers grow with creation: DMI-99 is older than DMI-150, which a
+        # string sort would put first.
+        return sorted(found, key=lambda r: issue_number(r["key"])) if oldest_first else found
 
     # -- writes ---------------------------------------------------------
 
@@ -293,6 +301,9 @@ class LinearTracker:
     def create(self, kind, summary, description=None, labels=None, parent=None, state_key=None):
         # Linear has one issue type; `kind` only decides whether a parent is set.
         payload = {"teamId": self.api.team_id(), "title": summary}
+        if self.project:
+            # search() scopes the board by project; an issue outside it is invisible.
+            payload["projectId"] = self.api.project_id(self.project)
         if description:
             payload["description"] = description
         if labels:
@@ -336,6 +347,11 @@ class LinearTracker:
         write followed by a read-back: whoever the tracker reports as in progress
         after the dust settles is the one that got it."""
         wanted = self.status_name("in_progress")
+        # Without a workflow to refuse in_progress → in_progress, an issue another
+        # runner already holds is refused here; the read-to-write window remains.
+        before = self.api.issue(key)["state"]["name"]
+        if before.lower() == wanted.lower():
+            return False, f"already {before}"
         self.api.set_state(key, wanted)
         current = self.api.issue(key)["state"]["name"]
         if current.lower() != wanted.lower():

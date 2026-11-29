@@ -196,7 +196,9 @@ class GitHub:
             command = [self.gh, "api", "-X", method, f"repos/{self.owner}/{self.repo}{path}"]
             if body is not None:
                 command += ["--input", "-"]
+            # gh speaks UTF-8; the locale default on Windows would garble non-ASCII text.
             result = subprocess.run(command, cwd=self.repo_path, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace",
                                     input=json.dumps(body) if body is not None else None)
             if result.returncode != 0:
                 raise VcsError(f"gh api {path}: {result.stderr.strip()[:500]}")
