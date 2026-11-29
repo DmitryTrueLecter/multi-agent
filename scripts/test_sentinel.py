@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 DMA = os.path.join(ROOT, "bin", "dma")
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -94,25 +95,25 @@ def test_a_flag_lands_in_the_sentinel_queue(dma, jira):
 
 def test_the_summary_carries_the_type_and_the_problem(dma, jira):
     result = dma("flag", "ENV-FRICTION", "hook blocks the prescribed command",
-                 "--where", "hooks/bash_safety.py", "--reporter", "qa")
+                 "--where", "hooks/bash_safety.py", "--reporter", "spec_tests")
     key = created_key(result)
     created = [b for (m, p, b) in jira.writes() if p == "/rest/api/2/issue"][0]
     assert created["fields"]["summary"] == "[ENV-FRICTION] hook blocks the prescribed command"
     assert "**Where:** hooks/bash_safety.py" in created["fields"]["description"]
-    assert "**Reporter:** qa" in created["fields"]["description"]
+    assert "**Reporter:** spec_tests" in created["fields"]["description"]
 
 
 def test_optional_context_is_included_when_given(dma, jira):
     dma("flag", "PATTERN-REPEAT", "same bounce twice", "--where", "agents/dev.md",
-        "--reporter", "reviewer", "--originating", "T-77", "--details", "both times on step 5")
+        "--reporter", "code", "--originating", "T-77", "--details", "both times on step 5")
     created = [b for (m, p, b) in jira.writes() if p == "/rest/api/2/issue"][0]
     body = created["fields"]["description"]
     assert "**Originating:** T-77" in body and "**Details:** both times on step 5" in body
 
 
 def test_details_can_come_on_stdin(dma, jira):
-    dma("flag", "PROMPT-INCOMPLETE", "no path for this case", "--where", "agents/qa.md",
-        "--reporter", "qa", "--details", "-", stdin="line one\nline two")
+    dma("flag", "PROMPT-INCOMPLETE", "no path for this case", "--where", "agents/spec_tests.md",
+        "--reporter", "spec_tests", "--details", "-", stdin="line one\nline two")
     created = [b for (m, p, b) in jira.writes() if p == "/rest/api/2/issue"][0]
     assert "line one\nline two" in created["fields"]["description"]
 
@@ -132,12 +133,15 @@ def test_a_flag_without_a_location_is_refused(dma, jira):
     assert jira.writes() == []
 
 
-def test_a_project_without_a_sentinel_queue_is_told_so(dma, jira, project):
+def test_a_project_whose_workflow_has_no_sentinel_status_is_told_so(dma, jira, project):
+    """The queue's name has a default, so the only way to lack the queue is a
+    Jira workflow without that status: said before the flag issue is created."""
     config = project / ".claude" / "dma" / "config.yml"
-    config.write_text(config.read_text().replace('      sentinel_inbox: "Sentinel"\n', ""))
+    config.write_text(config.read_text().split("  jira:")[0])   # nothing pinned: names are checked
+    jira.transition_status.pop("8")                    # no transition leads to "Sentinel"
     result = dma("flag", "PROMPT-UNCLEAR", "x", "--where", "agents/dev.md")
     assert result.returncode == 1
-    assert "sentinel_inbox" in result.stderr
+    assert "Sentinel" in result.stderr and "sentinel_inbox" in result.stderr
     assert jira.writes() == []
 
 

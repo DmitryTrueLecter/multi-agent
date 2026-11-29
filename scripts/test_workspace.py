@@ -8,6 +8,7 @@ roles that read it.
 Run:  .venv/bin/pytest scripts/
 """
 
+import json
 import os
 import subprocess
 
@@ -25,6 +26,7 @@ GIT_ENV = {
 }
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -112,7 +114,7 @@ def test_prepare_without_create_checks_out_an_existing_branch(project):
 
 
 def test_prepare_without_create_refuses_a_missing_branch(project):
-    """qa and reviewer have nothing to review if dev never pushed."""
+    """The review roles have nothing to review if dev never pushed."""
     rc, out = dma("prepare", "T-1", "--workspace", project, "--no-create")
     assert rc == 13
     assert "REF_ABSENT" in out
@@ -140,7 +142,7 @@ def test_prepare_cuts_an_epic_task_from_the_epic_branch(project):
 
 
 def test_prepare_is_idempotent_across_the_roles_of_one_task(project):
-    """dev prepares with --create, qa and reviewer then get the same area back."""
+    """dev prepares with --create, the review roles then get the same area back."""
     dma("prepare", "T-1", "--workspace", project, "--create")
     worktree = project / ".worktrees" / "T-1"
     git(worktree, "push", "-q", "origin", "ai/T-1")
@@ -158,6 +160,37 @@ def test_prepare_reports_a_failing_setup_command_and_cuts_no_branch(project):
     assert rc == 1
     assert "exit 3" in out
     assert branch_of(project / ".worktrees" / "T-1") == "HEAD", "the branch half must not run"
+
+
+def test_prepare_leaves_the_task_marker_the_write_fence_reads(project):
+    """The hook fences a worktree only through this marker: no marker, no fence."""
+    (project / ".claude" / "dma" / "areas" / "api").mkdir(parents=True)
+    (project / ".claude" / "dma" / "areas" / "api" / "dev.yml").write_text(
+        "write:\n  - apps/api/**\n")
+    (project / ".claude" / "dma" / "config.yml").write_text(
+        CONFIG + "devops_paths:\n  - deploy/**\n")
+    rc, out = dma("prepare", "T-1", "--workspace", project, "--area", "api", "--create")
+    assert rc == 0, out
+    worktree = project / ".worktrees" / "T-1"
+    marker_path = git(worktree, "rev-parse", "--absolute-git-dir") + "/dma-task.json"
+    import json
+    marker = json.load(open(marker_path))
+    assert marker["key"] == "T-1"
+    assert marker["area"] == "api"
+    assert marker["write"] == ["apps/api/**"]
+    assert marker["devops_paths"] == ["deploy/**"]
+    assert marker["role"] is None, "overrides skip the issue read, so no role is known"
+    assert not (worktree / "dma-task.json").exists(), "nothing stray in the tree"
+
+
+def test_prepare_keeps_report_bodies_out_of_git(project):
+    rc, out = dma("prepare", "T-1", "--workspace", project, "--create")
+    assert rc == 0, out
+    worktree = project / ".worktrees" / "T-1"
+    (worktree / ".dma").mkdir()
+    (worktree / ".dma" / "T-1-code.md").write_text("report")
+    status = git(worktree, "status", "--porcelain", "--untracked-files=all")
+    assert ".dma/" not in status, status
 
 
 # ------------------------------------------------------------------ remove
@@ -197,9 +230,9 @@ def test_role_and_parent_come_from_the_issue_when_not_given(project, monkeypatch
 
     class FakeTracker:
         def read(self, key):
-            return {"labels": ["area:backend", "agent:qa"], "parent": {"key": "T-9", "type": "group"}}
+            return {"labels": ["area:backend", "agent:review"], "parent": {"key": "T-9", "type": "group"}}
 
-    assert workspace.resolve("T-1", FakeTracker()) == ("backend", "T-9", "qa")
+    assert workspace.resolve("T-1", FakeTracker()) == ("backend", "T-9", "review")
 
 
 def test_a_parent_that_is_not_a_group_is_not_a_base(project):
@@ -222,7 +255,7 @@ def test_the_role_decides_whether_the_branch_may_be_cut(project):
     import workspace
 
     assert "dev" in workspace.BRANCH_AUTHORS and "devops" in workspace.BRANCH_AUTHORS
-    assert "qa" not in workspace.BRANCH_AUTHORS and "reviewer" not in workspace.BRANCH_AUTHORS
+    assert "review" not in workspace.BRANCH_AUTHORS
 
 
 # ------------------------------------------------------------------ the one-argument form
@@ -271,11 +304,11 @@ def test_prepare_with_only_a_key_resolves_everything_from_the_issue(jira_project
 
 def test_prepare_with_only_a_key_withholds_creation_from_a_reader_role(jira_project):
     project, jira = jira_project
-    jira.add_issue("T-1", "In Progress", labels=["area:backend", "agent:qa"])
+    jira.add_issue("T-1", "In Progress", labels=["area:backend", "agent:review"])
 
     rc, out = dma("prepare", "T-1")
     assert rc == 13, out
-    assert "REF_ABSENT" in out, "qa gets no branch cut for it"
+    assert "REF_ABSENT" in out, "a review role gets no branch cut for it"
 
 
 def test_prepare_with_only_a_key_uses_the_epic_as_base(jira_project):
@@ -287,6 +320,36 @@ def test_prepare_with_only_a_key_uses_the_epic_as_base(jira_project):
     rc, out = dma("prepare", "T-1")
     assert rc == 0, out
     assert "BASE=ai/T-9" in out, "the parent group is the base branch"
+
+
+def test_a_one_area_project_opens_the_whole_tree_to_dev(jira_project):
+    """No `areas/` and no `area:` label: the project is one area, and the
+    marker's write fence is everything (devops_paths still excluded by the hook)."""
+    project, jira = jira_project
+    jira.add_issue("T-1", "In Progress", labels=["agent:dev"])
+
+    rc, out = dma("prepare", "T-1")
+    assert rc == 0, out
+    worktree = out.split("workspace: ", 1)[1].splitlines()[0].strip()
+    marker = json.loads(open(git(worktree, "rev-parse", "--absolute-git-dir") + "/dma-task.json").read())
+    assert marker["area"] is None and marker["role"] == "dev"
+    assert marker["write"] == ["**"]
+
+
+def test_prepare_with_only_a_key_records_the_role_for_the_write_fence(jira_project):
+    """The first live cycle ran with `"role": null` in the marker, so the write
+    hook fenced nothing: the role read from the issue was dropped on the way to
+    the marker. The fence exists only when this holds."""
+    project, jira = jira_project
+    jira.add_issue("T-1", "In Progress", labels=["area:backend", "agent:dev"])
+
+    rc, out = dma("prepare", "T-1")
+    assert rc == 0, out
+    worktree = out.split("workspace: ", 1)[1].splitlines()[0].strip()
+    marker_path = git(worktree, "rev-parse", "--absolute-git-dir") + "/dma-task.json"
+    marker = json.loads(open(marker_path).read())
+    assert marker["role"] == "dev"
+    assert marker["area"] == "backend"
 
 
 def test_prepare_with_only_a_key_on_a_tracker_the_cli_cannot_read(jira_project):

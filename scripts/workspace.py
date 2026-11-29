@@ -12,7 +12,7 @@ never spent on a task whose epic branch is missing or whose sync conflicts.
 Everything else comes from one read of the issue: its `area:` label gives the
 checkout to work from, its `parent` gives the base branch (an epic branch when the
 parent is a group), and its `agent:` label gives the role. The role decides whether
-the task branch may be cut: dev, devops and sentinel produce it; qa and reviewer
+the task branch may be cut: dev, devops and sentinel produce it; the review roles
 read it, so for them a branch dev never pushed stops here with REF_ABSENT instead
 of handing them an empty one.
 
@@ -26,8 +26,11 @@ Exit codes: 0 ok · 1 error · 2 provider not supported · 10 epic branch missin
             11 epic sync conflict · 13 task branch or base missing on the remote
 """
 
+import json
 import os
 import sys
+
+import yaml
 
 import issue
 import task_branch
@@ -68,6 +71,7 @@ def prepare(key, workspace_path=None, epic_key=None, area=None, create=None):
     # The overrides are complete only when both the checkout and the create
     # decision are given; `--epic` absent then means a standalone task, not
     # "unknown". Anything less and the issue is read to fill the gaps.
+    role = None                      # known only when the issue was read
     if workspace_path is None or create is None:
         issue_area, issue_epic, role = resolve(key, open_tracker_or_die())
         area = area or issue_area
@@ -82,7 +86,29 @@ def prepare(key, workspace_path=None, epic_key=None, area=None, create=None):
         task_branch.prepare(path, settings, key, epic_key)
     else:
         task_branch.checkout(path, settings, key, epic_key, create=False)
+    write_task_marker(path, key, area, role)
     return path
+
+
+def write_task_marker(path, key, area, role):
+    """What the write-scope hook needs to fence this worktree, resolved once here
+    so the hook stays stdlib-only: the role, and the globs that bound it. Lives in
+    git's private per-worktree directory (see worktree.private_path)."""
+    import areaconf
+
+    config = issue.load_config()
+    write = areaconf.write_globs(area)     # everything for a one-area project, nothing for an unknown area
+    marker = {
+        "key": key,
+        "area": area,
+        "role": role,
+        "write": write,
+        "devops_paths": list(config.get("devops_paths") or []),
+    }
+    with open(worktree.private_path(path, worktree.TASK_MARKER), "w") as f:
+        json.dump(marker, f, indent=2)
+        f.write("\n")
+    return marker
 
 
 def remove(key):

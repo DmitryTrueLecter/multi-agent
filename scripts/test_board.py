@@ -27,6 +27,7 @@ MERGE_SHA = "c" * 40
 AWAITING = "Awaiting Merge"
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -355,15 +356,19 @@ def test_a_transport_failure_on_one_task_does_not_stop_the_others(dma, jira, bb)
     assert jira.status_of("T-2") == "To Do", "the other task is still reconciled"
 
 
-def test_missing_done_transition_id_skips_without_writing(dma, jira, bb, project):
+def test_a_done_status_the_task_cannot_reach_is_skipped_without_writing(dma, jira, bb, project):
+    """No pinned ids: the transition is resolved from what Jira offers the task.
+    A workflow that offers no way from Awaiting Merge to Done logs and skips."""
     config = project / ".claude" / "dma" / "config.yml"
-    config.write_text(config.read_text().replace("done: 41", "done: 0"))
+    config.write_text(config.read_text().split("  jira:")[0])
     jira.add_issue("T-1", AWAITING, comments=[f"Approved tip: {APPROVED}"])
+    jira.add_issue("T-9", "Done")                      # Done exists in the project …
+    jira.transition_status = {"21": "In Progress"}     # … but nothing leads there from here
     merged_pr(bb, 1, "T-1")
 
     result = dma()
     assert result.returncode == 0, result.stderr
-    assert "transitions.done" in result.stdout
+    assert 'no transition to "Done"' in result.stdout
     assert jira.status_of("T-1") == AWAITING and jira.wrote_to("T-1") == []
 
 
@@ -413,7 +418,7 @@ def dma_list(project, *args):
 
 def test_list_filters_by_status_and_label(project, board):
     board.add_issue("T-1", "To Do", labels=["agent:dev", "area:api"])
-    board.add_issue("T-2", "To Do", labels=["agent:qa"])
+    board.add_issue("T-2", "To Do", labels=["agent:devops"])
     board.add_issue("T-3", "Done", labels=["agent:dev"])
 
     result = dma_list(project, "--status", "To Do", "--label", "agent:dev")
@@ -423,14 +428,14 @@ def test_list_filters_by_status_and_label(project, board):
 
 
 def test_list_shows_status_labels_and_summary(project, board):
-    board.add_issue("T-1", "QA", labels=["agent:qa", "area:api"])
-    out = dma_list(project, "--status", "QA").stdout
-    assert "T-1" in out and "QA" in out and "agent:qa" in out and "area:api" in out
+    board.add_issue("T-1", "Code Review", labels=["agent:review", "area:api"])
+    out = dma_list(project, "--status", "Code Review").stdout
+    assert "T-1" in out and "Code Review" in out and "agent:review" in out and "area:api" in out
 
 
 def test_list_by_type_group_returns_only_epics(project, board):
     board.add_issue("T-1", "Code Review", labels=["agent:team-lead"], kind="Epic")
-    board.add_issue("T-2", "Code Review", labels=["agent:reviewer"])
+    board.add_issue("T-2", "Code Review", labels=["agent:review"])
     result = dma_list(project, "--type", "group")
     assert result.returncode == 0, result.stderr
     assert "T-1" in result.stdout and "T-2" not in result.stdout

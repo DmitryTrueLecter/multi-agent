@@ -1,7 +1,7 @@
 """Pull requests: `dma pr open`.
 
     dma pr open <source-branch> <destination-branch> <title>
-                [--body <text> | --body -] [--workspace <path>]
+                [--body <text> | --body - | --body @file] [--workspace <path>]
 
 Routes by the host in the git remote — Bitbucket or GitHub (scripts/vcs.py) —
 not by which tracker the project uses. Prints the PR URL, or the host's error.
@@ -28,7 +28,7 @@ def main(argv):
         if rest[0] not in ("--body", "--workspace") or len(rest) < 2:
             issue.die(__doc__.strip())
         if rest[0] == "--body":
-            body = sys.stdin.read().rstrip("\n") if rest[1] == "-" else rest[1]
+            body = issue.read_body(rest[1])
         else:
             workspace = rest[1]
         rest = rest[2:]

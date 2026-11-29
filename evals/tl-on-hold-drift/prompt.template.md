@@ -69,5 +69,5 @@ parent: null
 ## description
 Standalone fix merged to main on 2026-09-14: `Member.status` → `Member.state`, new `Member.invited_at` timestamp; routers and templates updated.
 ## comments (1)
-🤖 reviewer (members): approved. PR #88 merged.
+🤖 review (members): handoff → awaiting_merge. PR #88 merged.
 </dma-issue-read>

@@ -15,11 +15,13 @@ import subprocess
 import pytest
 
 import fakes
+import issue
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 DMA = os.path.join(ROOT, "bin", "dma")
 
 CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -55,7 +57,7 @@ def jira():
     fake.transition_status = dict(TRANSITION_STATUS)
     fake.add_issue("T-1", "To Do", labels=["area:backend", "agent:dev", "needs-decision"],
                    parent=("E-1", "Epic"),
-                   comments=["first comment", "🤖 reviewer (backend): handoff → dev"])
+                   comments=["first comment", "🤖 review (backend): handoff → dev"])
     yield fake
     fake.shutdown()
 
@@ -143,7 +145,7 @@ def test_comment_posts_the_body_verbatim(dma, jira):
 def test_comment_from_stdin_keeps_line_breaks(dma, jira):
     result = dma("comment", "T-1", "-", stdin="line1\nline2\n")
     assert result.returncode == 0, result.stderr
-    assert jira.comments_of("T-1")[-1] == "line1\nline2"
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): line1\nline2"
 
 
 def test_comment_does_not_change_status_or_labels(dma, jira):
@@ -154,12 +156,12 @@ def test_comment_does_not_change_status_or_labels(dma, jira):
 
 # ------------------------------------------------------------------ handoff
 
-def test_handoff_defaults_to_the_next_role_in_the_pipeline(dma, jira):
+def test_handoff_defaults_to_the_review_stage(dma, jira):
     result = dma("handoff", "T-1")
     assert result.returncode == 0, result.stderr
-    assert jira.status_of("T-1") == "QA"
-    assert jira.labels_of("T-1") == ["area:backend", "agent:qa"], "area kept, needs-decision dropped"
-    assert jira.comments_of("T-1")[-1].startswith("🤖 dev (backend): handoff → qa\n\n")
+    assert jira.status_of("T-1") == "Code Review"
+    assert jira.labels_of("T-1") == ["area:backend", "agent:review"], "area kept, needs-decision dropped"
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): handoff → review", "no body, no filler text"
 
 
 def test_handoff_to_team_lead_adds_needs_decision(dma, jira):
@@ -173,7 +175,7 @@ def test_handoff_to_team_lead_adds_needs_decision(dma, jira):
 def test_handoff_single_argument_that_is_not_a_role_is_the_comment(dma, jira):
     result = dma("handoff", "T-1", "tests added for X")
     assert result.returncode == 0, result.stderr
-    assert jira.status_of("T-1") == "QA"
+    assert jira.status_of("T-1") == "Code Review"
     assert jira.comments_of("T-1")[-1].endswith("tests added for X")
 
 
@@ -185,9 +187,39 @@ def test_handoff_to_awaiting_merge_leaves_no_agent_owner(dma, jira):
 
 
 def test_handoff_body_from_stdin(dma, jira):
-    result = dma("handoff", "T-1", "qa", "-", stdin="line1\nline2\n")
+    result = dma("handoff", "T-1", "review", "-", stdin="line1\nline2\n")
     assert result.returncode == 0, result.stderr
     assert jira.comments_of("T-1")[-1].endswith("line1\nline2")
+
+
+def test_comment_is_prefixed_with_the_assignee_role_and_area(dma, jira):
+    """The `🤖 <role> (<area>):` marker is what dev's rejection scan and the
+    retrospective key on; one eval run in three forgot it when the charter asked
+    for it, so the CLI owns it."""
+    result = dma("comment", "T-1", "tests added for X")
+    assert result.returncode == 0, result.stderr
+    assert jira.comments_of("T-1")[-1] == "🤖 dev (backend): tests added for X"
+
+
+def test_comment_role_can_be_overridden_and_an_existing_prefix_is_kept(dma, jira):
+    dma("comment", "T-1", "needs a decision", "--role", "team-lead")
+    assert jira.comments_of("T-1")[-1] == "🤖 team-lead (backend): needs a decision"
+    dma("comment", "T-1", "🤖 user (decline) via PR 1: nope")
+    assert jira.comments_of("T-1")[-1] == "🤖 user (decline) via PR 1: nope"
+
+
+def test_comment_and_handoff_bodies_can_come_from_a_file(dma, jira, project):
+    """A heredoc makes the command multi-line, and a multi-line `dma` call is not
+    the simple command the sandbox exclusion matches: bodies come from a file."""
+    body = project / ".dma" / "T-1-handoff.md"
+    body.parent.mkdir()
+    body.write_text("line1\n\n| a | b |\n|---|---|\n")
+    result = dma("comment", "T-1", f"@{body}")
+    assert result.returncode == 0, result.stderr
+    assert jira.comments_of("T-1")[-1].endswith("| a | b |\n|---|---|")
+    result = dma("handoff", "T-1", "team-lead", f"@{body}")
+    assert result.returncode == 0, result.stderr
+    assert jira.comments_of("T-1")[-1].endswith("|---|---|")
 
 
 def test_handoff_to_an_unknown_target_changes_nothing(dma, jira):
@@ -196,13 +228,38 @@ def test_handoff_to_an_unknown_target_changes_nothing(dma, jira):
     assert jira.writes() == []
 
 
-def test_handoff_with_a_missing_transition_id_writes_nothing(dma, jira, project):
+def test_handoff_resolves_the_transition_from_the_status_name_when_none_is_pinned(dma, jira, project):
+    """`tasks.jira.transitions` is an override: without it the CLI asks Jira
+    which transitions the issue offers and takes the one leading to the status
+    name — the bootstrap skill is no longer a prerequisite."""
     config = project / ".claude" / "dma" / "config.yml"
-    config.write_text(config.read_text().replace("qa: 3", "qa: 0"))
-    result = dma("handoff", "T-1", "qa", "x")
+    config.write_text(config.read_text().split("  jira:")[0])
+    result = dma("handoff", "T-1", "review", "x")
+    assert result.returncode == 0, result.stderr
+    assert jira.status_of("T-1") == "Code Review"
+    assert any(m == "GET" and p.endswith("/issue/T-1/transitions") for m, p, _ in jira.requests)
+
+
+def test_handoff_to_a_status_the_issue_cannot_reach_writes_nothing(dma, jira, project):
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text(config.read_text().split("  jira:")[0])
+    jira.add_issue("T-2", "Code Review", labels=["agent:review"])   # the status exists in the project …
+    jira.transition_status = {"21": "In Progress"}        # … but T-1's current status offers no way there
+    result = dma("handoff", "T-1", "review", "x")
     assert result.returncode == 1
-    assert "transitions.qa" in result.stderr
-    assert jira.writes() == [], "labels must not move before the transition is known"
+    assert 'no transition to "Code Review"' in result.stderr
+    assert jira.labels_of("T-1") == ["area:backend", "agent:dev", "needs-decision"], "labels untouched"
+
+
+def test_statuses_and_branch_prefix_have_defaults(dma, jira, project):
+    """A minimal config names the provider, the project and the dev branch; the
+    status names and the branch prefix are the plugin's defaults."""
+    config = project / ".claude" / "dma" / "config.yml"
+    config.write_text("schema_version: 2\ntasks:\n  provider: jira\n  project_key: T\nvcs:\n  dev_branch: main\n")
+    result = dma("handoff", "T-1", "review", "x")
+    assert result.returncode == 0, result.stderr
+    assert jira.status_of("T-1") == "Code Review"
+    assert issue.with_defaults({})["vcs"]["branch_prefix"] == "ai/"
 
 
 # ------------------------------------------------------------------ environment
@@ -304,9 +361,9 @@ def test_claim_by_role_moves_on_when_another_runner_wins_the_race(dma, jira):
 
 def test_claim_by_role_filtered_to_one_area(dma, jira):
     jira.issues.clear()             # the queue tests start from an empty board
-    jira.add_issue("T-5", "To Do", labels=["area:frontend", "agent:qa"])
-    jira.add_issue("T-6", "To Do", labels=["area:backend", "agent:qa"])
-    result = dma("claim", "--role", "backend/qa")
+    jira.add_issue("T-5", "To Do", labels=["area:frontend", "agent:dev"])
+    jira.add_issue("T-6", "To Do", labels=["area:backend", "agent:dev"])
+    result = dma("claim", "--role", "backend/dev")
     assert result.returncode == 0, result.stderr
     assert jira.status_of("T-6") == "In Progress" and jira.status_of("T-5") == "To Do"
 
@@ -318,7 +375,7 @@ def test_claim_of_a_group_queue_picks_the_epic(dma, jira):
     result = dma("claim", "--role", "team-lead")
     assert result.returncode == 0, result.stderr
     assert jira.status_of("T-8") == "In Progress", "the group queue is issuetype = Epic"
-    assert jira.status_of("T-5") == "Code Review", "the Task in the same status belongs to reviewer"
+    assert jira.status_of("T-5") == "Code Review", "the Task in the same status belongs to the review stage"
 
 
 def test_claim_with_an_empty_queue_exits_4(dma, jira):
@@ -343,11 +400,11 @@ def test_claim_with_an_unknown_role_is_refused(dma, jira):
     assert "unknown role" in result.stderr
 
 
-def test_reviewer_queue_never_picks_a_group(dma, jira):
-    """`code_review` is shared: Epics belong to team-lead, Tasks to the reviewer."""
+def test_review_queue_never_picks_a_group(dma, jira):
+    """`code_review` is shared: Epics belong to team-lead, Tasks to the review stage."""
     jira.issues.clear()
-    jira.add_issue("T-8", "Code Review", labels=["agent:reviewer"], kind="Epic")
-    result = dma("claim", "--role", "reviewer")
+    jira.add_issue("T-8", "Code Review", labels=["agent:review"], kind="Epic")
+    result = dma("claim", "--role", "review")
     assert result.returncode == 4
     assert jira.status_of("T-8") == "Code Review"
 
@@ -368,11 +425,11 @@ def test_claim_by_area_looks_past_the_first_page_of_the_queue(dma, jira):
 # ------------------------------------------------------------------ create
 
 def test_create_makes_a_task_in_the_starting_queue_of_its_role(dma, jira):
-    result = dma("create", "task", "Do the thing", "--labels", "area:api,agent:qa")
+    result = dma("create", "task", "Do the thing", "--labels", "area:api,agent:review")
     assert result.returncode == 0, result.stderr
     key = result.stdout.split()[1]
-    assert jira.labels_of(key) == ["area:api", "agent:qa"]
-    assert jira.status_of(key) == "QA", "agent:qa starts in the qa queue, not to_do"
+    assert jira.labels_of(key) == ["area:api", "agent:review"]
+    assert jira.status_of(key) == "Code Review", "agent:review starts in the review stage, not to_do"
 
 
 def test_create_moves_the_issue_out_of_the_workflow_default(dma, jira):
@@ -384,7 +441,7 @@ def test_create_moves_the_issue_out_of_the_workflow_default(dma, jira):
 
 
 def test_create_takes_an_explicit_state_over_the_role_default(dma, jira):
-    result = dma("create", "task", "Blocked thing", "--labels", "agent:qa", "--state", "on_hold")
+    result = dma("create", "task", "Blocked thing", "--labels", "agent:dev", "--state", "on_hold")
     assert result.returncode == 0, result.stderr
     assert jira.status_of(result.stdout.split()[1]) == "On Hold"
 

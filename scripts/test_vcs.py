@@ -171,7 +171,7 @@ def run_dma(repo, *args, **env):
 def test_pr_open_prints_the_url_the_caller_needs(bitbucket, repo):
     fake, _ = bitbucket
     (repo / ".claude" / "dma").mkdir(parents=True)
-    (repo / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n  project_key: T\n")
+    (repo / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n  project_key: T\n")
     result = run_dma(repo, "open", "ai/T-1", "dev", "T-1 title", "--body", "why")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().startswith("http")
@@ -184,7 +184,7 @@ def test_pr_open_takes_a_multi_line_body_on_stdin(bitbucket, repo):
     tokenized by the shell."""
     fake, _ = bitbucket
     (repo / ".claude" / "dma").mkdir(parents=True)
-    (repo / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n  project_key: T\n")
+    (repo / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n  project_key: T\n")
     body = "| col | col |\n|---|---|\n| a | b |"
     result = subprocess.run([DMA, "pr", "open", "ai/T-1", "dev", "T-1", "--body", "-"],
                             input=body, capture_output=True, text=True,
@@ -196,7 +196,7 @@ def test_pr_open_takes_a_multi_line_body_on_stdin(bitbucket, repo):
 def test_pr_open_on_an_unknown_host_exits_2(repo):
     add_remote(repo, "git@gitlab.com:group/repo.git")
     (repo / ".claude" / "dma").mkdir(parents=True)
-    (repo / ".claude" / "dma" / "config.yml").write_text("tasks:\n  provider: jira\n  project_key: T\n")
+    (repo / ".claude" / "dma" / "config.yml").write_text("schema_version: 2\ntasks:\n  provider: jira\n  project_key: T\n")
     result = run_dma(repo, "open", "ai/T-1", "dev", "T-1")
     assert result.returncode == 2
     assert "gitlab" in result.stderr

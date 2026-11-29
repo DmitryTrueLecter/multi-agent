@@ -1,4 +1,4 @@
-"""Task-branch operations. Mirrors dev.md "Task workflow" step 2 and qa/reviewer step 2.
+"""Task-branch operations. Mirrors dev.md "Task workflow" step 2 and the review roles' checkout.
 
     dma branch prepare      <KEY>        make the task branch ready to work in
     dma branch checkout     <KEY>        switch to it; it must already exist
@@ -29,8 +29,8 @@ Exit codes:
     10  epic branch missing on remote          (dev.md 2a)
     11  ARCH-EPIC-SYNC conflict, aborted       (dev.md 2c)
     12  epic branch push did not land on the remote (decompose.md step 4)
-    13  task branch or base missing on remote  (qa.md / reviewer.md "Ref absent")
-    14  the remote branch is not at the local HEAD (reviewer.md step 7a)
+    13  task branch or base missing on remote  (a review role's "Ref absent")
+    14  the remote branch is not at the local HEAD (`dma review resolve` before the PR)
 """
 
 import os
@@ -139,7 +139,7 @@ def sync_epic(workspace, settings, epic_key):
 def checkout(workspace, settings, key, epic_key=None, create=False):
     """Put the worktree on the task branch.
 
-    Without --create the branch must already exist (qa / reviewer). With --create
+    Without --create the branch must already exist (the review roles). With --create
     it is cut from the base when missing — the base being the epic branch for an
     epic-parented task, the dev branch otherwise. Never syncs the epic.
     """
@@ -196,9 +196,9 @@ def create_epic(workspace, settings, epic_key):
 
 
 def verify_remote(workspace, settings, key):
-    """reviewer.md step 7a: the branch on the remote is the state that was reviewed.
+    """Before the PR: the branch on the remote is the state that was reviewed.
 
-    The dev pushes at QA handoff and the reviewer never pushes, so a mismatch means
+    The dev pushes at handoff and the review roles never push, so a mismatch means
     the reviewed tree is not the tree that would merge — the PR must not be opened.
     """
     task_branch = settings.branch(key)

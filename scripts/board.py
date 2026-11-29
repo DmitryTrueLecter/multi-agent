@@ -53,12 +53,13 @@ PR_STATES = ("OPEN", "MERGED", "DECLINED", "SUPERSEDED")
 
 # ----------------------------------------------------------------- coordinates / helpers
 
-def reachable(ctx, status_key):
+def reachable(ctx, status_key, key=None):
     """Can this task be moved there at all? Checked before any write, because the
-    per-task policy is log-and-skip, not abort the whole run."""
+    per-task policy is log-and-skip, not abort the whole run. With `key` the
+    check includes the transition Jira offers the issue from where it stands."""
     import tracker as tracker_module
     try:
-        ctx.tracker.validate_status(status_key)
+        ctx.tracker.validate_status(status_key, key)
     except tracker_module.TrackerError as e:
         return str(e)
     return None
@@ -133,7 +134,7 @@ def reconcile_declined(ctx, key, data, pr):
         print(f"NEEDS-INPUT {key}: declined PR {pr["url"]} has no rejection text — ask the user, then re-run")
         return
 
-    unreachable = reachable(ctx, "to_do")
+    unreachable = reachable(ctx, "to_do", key)
     if unreachable:
         print(f"skip {key}: {unreachable}")
         return
@@ -166,7 +167,7 @@ def reconcile_merged(ctx, key, data, pr):
         print(f"STALE-MERGE {key}: merged {merged_tip} != approved {approved} — left in {ctx.awaiting}")
         return
 
-    unreachable = reachable(ctx, "done")
+    unreachable = reachable(ctx, "done", key)
     if unreachable:
         print(f"skip {key}: {unreachable}")
         return
@@ -198,7 +199,7 @@ def close_out_parent(ctx, child_key, child):
     if open_siblings:
         return
 
-    unreachable = reachable(ctx, "code_review")
+    unreachable = reachable(ctx, "code_review", parent_key)
     if unreachable:
         print(f"skip close-out of {parent_key}: {unreachable}")
         return

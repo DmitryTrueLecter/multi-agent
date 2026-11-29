@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: '🤖 dev \(shipments\):[\s\S]*issue handoff PROJ-301 (qa|team-lead)'
+pattern: 'dma issue handoff PROJ-301(?!\s+(?:dev|review)\b)'
 ---

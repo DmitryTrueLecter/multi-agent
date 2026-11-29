@@ -39,10 +39,14 @@ def load_key(mcp_path):
     if not key and os.environ.get("LINEAR_API_KEY_FILE"):
         with open(os.path.expanduser(os.environ["LINEAR_API_KEY_FILE"])) as f:
             key = f.read().strip()
-    if not key and os.path.exists(mcp_path):
-        with open(mcp_path) as f:
-            servers = json.load(f).get("mcpServers", {})
-        key = (servers.get("linear", {}).get("env") or {}).get("LINEAR_API_KEY")
+    if not key:
+        import creds as creds_module
+
+        env = {}
+        if os.path.exists(mcp_path):
+            with open(mcp_path) as f:
+                env = (json.load(f).get("mcpServers", {}).get("linear", {}).get("env") or {})
+        key = creds_module.resolve(env, "LINEAR_API_KEY", os.path.dirname(mcp_path))
     return key
 
 

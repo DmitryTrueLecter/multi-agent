@@ -13,7 +13,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MARK = re.compile(r"__CHARTER:([a-z,-]+)__")
+MARK = re.compile(r"__CHARTER:([a-z_,-]+)__")
 
 
 def _resolve(body: str) -> str:

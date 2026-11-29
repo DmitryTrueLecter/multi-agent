@@ -3,7 +3,7 @@
 
 Every agent bootstrap reads its config by ABSOLUTE path: the prompt carries
 `<abs-project-root>` and the agent prefixes it onto every `.claude/*` Read
-(agents/dev.md, qa.md, reviewer.md, devops.md, sentinel.md — "the Read tool requires
+(agents/dev.md, spec_tests.md, code.md, devops.md, sentinel.md — "the Read tool requires
 absolute paths"). A relative allow rule (Read(.claude/**)) does not reliably match an
 absolute-path tool call — relative patterns are anchored to the project root, and
 agents running in a git worktree have a non-root cwd — so the read raises an

@@ -21,10 +21,15 @@
 project := file_name(justfile_directory())
 # tmux session name (per-project, no collisions across checkouts).
 session := "claude-" + project
+# Tracker and VCS secrets live outside the repo, written by `dma migrate
+# credentials` (mode 0600); the launch exports them so the MCP server's
+# `${VAR}` placeholders and the plugin CLI resolve. Absent file → nothing.
+env_file := env_var("HOME") + "/.config/dma/" + project + "/.env"
+load_env := 'set -a; [ -f "' + env_file + '" ] && . "' + env_file + '"; set +a;'
 
 # Start claude in a per-project tmux session, then attach
 claude-start:
-    @tmux has-session -t {{session}} 2>/dev/null || tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" 'claude --agent dma:team-lead --permission-mode bypassPermissions --rc "{{project}}"'
+    @tmux has-session -t {{session}} 2>/dev/null || tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" '{{load_env}} claude --agent dma:team-lead --permission-mode auto --rc "{{project}}"'
     @tmux attach -t {{session}}
 
 # Attach to the existing per-project claude tmux session (does not create one)
@@ -43,7 +48,7 @@ claude-start-detached:
     if tmux has-session -t {{session}} 2>/dev/null; then
         echo "session {{session}} already running"
     else
-        tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" 'claude --agent dma:team-lead --permission-mode bypassPermissions --rc "{{project}}"'
+        tmux new-session -d -s {{session}} -c "{{justfile_directory()}}" '{{load_env}} claude --agent dma:team-lead --permission-mode auto --rc "{{project}}"'
     fi
     for i in $(seq 1 30); do
         url=$(tmux capture-pane -p -S -1000 -t {{session}} | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9_-]+' | tail -1)
@@ -70,8 +75,17 @@ claude-url:
 
 # Launch the sentinel meta-agent in the foreground
 sentinel:
-    claude --agent dma:sentinel --permission-mode bypassPermissions
+    {{load_env}} claude --agent dma:sentinel --permission-mode auto
 
 # Launch the analyst in the foreground — describe a feature with the customer
 analyst:
-    claude --agent dma:analyst --permission-mode bypassPermissions
+    {{load_env}} claude --agent dma:analyst --permission-mode auto
+
+# The plugin CLI from a plain terminal: `just dma schema check`, `just dma
+# migrate all --dry-run`, `just dma checks --area api`. Inside a Claude session
+# `dma` is on PATH by itself; here the path comes from DMA_BIN or the skills-dir
+# install, and the credentials file is exported the same way the launches do.
+dma_bin := env_var_or_default("DMA_BIN", env_var("HOME") + "/.claude/skills/dma/bin/dma")
+
+dma *args:
+    @{{load_env}} "{{dma_bin}}" {{args}}

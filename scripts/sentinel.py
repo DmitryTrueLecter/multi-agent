@@ -61,6 +61,7 @@ def cmd_flag(tracker, config, argv):
         description.append(f"**Details:** {issue.read_body(options['details'])}")
 
     labels = ["sentinel-flag", f"flag-type:{flag_type.lower()}", "agent:sentinel"]
+    tracker.validate_status("sentinel_inbox")      # the queue must exist before the issue does
     key = tracker.create("task", f"[{flag_type}] {problem}", "\n\n".join(description),
                          labels, None, "sentinel_inbox")
     print(f"FLAGGED {key}")
@@ -76,9 +77,6 @@ def main(argv):
     import tracker as tracker_module
 
     config = issue.load_config()
-    if "sentinel_inbox" not in config["tasks"]["workflow"]["statuses"]:
-        issue.die("tasks.workflow.statuses.sentinel_inbox is not configured — "
-                  "the flag would land in a queue nobody reads")
     try:
         tracker = tracker_module.open_tracker(config)
         cmd_flag(tracker, config, argv[1:])

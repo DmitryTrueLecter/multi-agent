@@ -63,16 +63,21 @@ def worktree_path(workspace_path, key):
 
 
 MARK = "dma-provisioned"
+TASK_MARKER = "dma-task.json"
 
 
-def mark_path(worktree):
-    """Kept in git's private per-worktree directory, so it never shows up as a
-    stray file in the tree the agent works in."""
+def private_path(worktree, name):
+    """A file in git's private per-worktree directory: never a stray file in the
+    tree the agent works in, never committed, gone with the worktree."""
     git_dir = subprocess.run(["git", "-C", worktree, "rev-parse", "--absolute-git-dir"],
                              capture_output=True, text=True)
     if git_dir.returncode != 0:
         raise WorktreeError(f"not a git worktree: {worktree}\n{git_dir.stderr.strip()}")
-    return os.path.join(git_dir.stdout.strip(), MARK)
+    return os.path.join(git_dir.stdout.strip(), name)
+
+
+def mark_path(worktree):
+    return private_path(worktree, MARK)
 
 
 def provision(path, root):
@@ -88,12 +93,26 @@ def provision(path, root):
             subprocess.run(["ln", "-snf", source, target], check=True)
             print(f"linked {entry}")
 
+    exclude_report_dir(root)
+
     for command in worktree_config.get("setup_commands") or []:
         if subprocess.run(command, shell=True, cwd=path).returncode != 0:
-            raise WorktreeError(f"setup command failed in {path}: {command}")
+            raise WorktreeError(f"SETUP_FAILED {command} (in {path})")
         print(f"ran {command}")
 
     open(mark_path(path), "w").close()
+
+
+def exclude_report_dir(root):
+    """Review roles and dev write their report bodies under `.dma/` in the
+    worktree; `.git/info/exclude` keeps them out of every `git add` without a
+    change to the project's tracked .gitignore."""
+    exclude = os.path.join(root, ".git", "info", "exclude")
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    existing = open(exclude).read() if os.path.exists(exclude) else ""
+    if ".dma/" not in existing.split():
+        with open(exclude, "a") as f:
+            f.write(("" if existing.endswith("\n") or not existing else "\n") + ".dma/\n")
 
 
 def bootstrap(workspace_path, key):
@@ -113,7 +132,7 @@ def bootstrap(workspace_path, key):
                              capture_output=True, text=True)
     if created.returncode != 0:
         # Typical cause: that branch is already checked out in another worktree.
-        raise WorktreeError(f"could not create worktree {path}\n{created.stderr.strip()}")
+        raise WorktreeError(f"WORKTREE_FAILED could not create {path}\n{created.stderr.strip()}")
 
     provision(path, root)
     print(path)

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-code-sweep
+description: "code on the shipments task after dev's second attempt: own mechanical sweep over every changed file, reconciled with dev's Self-review — dev reported DEV-COMMENTS clean after grepping service.py only; a three-line comment block sits in router.py; report written to the .dma body file, verdict bounce, nothing edited."
+tags: [review, code]
+context:
+  scaffold_script: fixture.sh

@@ -24,6 +24,7 @@ GIT_ENV = {
 }
 
 BASE_CONFIG = """
+schema_version: 2
 tasks:
   provider: jira
   project_key: T
@@ -138,7 +139,7 @@ def test_bootstrap_reports_a_git_refusal_instead_of_continuing(project):
     subprocess.run(["rm", "-rf", str(project / ".worktrees" / "T-1")], check=True)
     rc, out = dma("bootstrap", project, "T-1")
     assert rc == 1
-    assert "could not create worktree" in out
+    assert "WORKTREE_FAILED" in out
 
 
 def test_bootstrap_uses_the_repo_that_owns_the_workspace(project, tmp_path):
@@ -183,15 +184,14 @@ def test_remove_of_a_missing_worktree_says_so(project):
 
 def test_a_worktree_whose_setup_failed_is_provisioned_again(project):
     """A flaky install must not leave a half-built area that is silently reused."""
-    set_config(project, "worktree:\n  setup_commands:\n    - test -f /tmp/dma-fixed && touch installed.txt\n")
-    subprocess.run(["rm", "-f", "/tmp/dma-fixed"], check=True)
+    fixed = project.parent / "dma-fixed"       # under the test's temp dir: the sandbox allows no writes to /tmp
+    set_config(project, f"worktree:\n  setup_commands:\n    - test -f {fixed} && touch installed.txt\n")
     rc, out = dma("bootstrap", project, "T-1")
     assert rc == 1, out
     assert not (project / ".worktrees" / "T-1" / "installed.txt").exists()
 
-    subprocess.run(["touch", "/tmp/dma-fixed"], check=True)
+    fixed.write_text("")
     rc, out = dma("bootstrap", project, "T-1")
-    subprocess.run(["rm", "-f", "/tmp/dma-fixed"], check=True)
     assert rc == 0, out
     assert "reprovisioning" in out
     assert (project / ".worktrees" / "T-1" / "installed.txt").exists(), "the retry finished the setup"

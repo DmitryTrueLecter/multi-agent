@@ -8,15 +8,30 @@
     dma workspace <prepare|remove> ...            worktree + branch    — scripts/workspace.py
     dma pr open ...                               a pull request       — scripts/pr.py
     dma sentinel flag ...                         a prompt defect      — scripts/sentinel.py
+    dma migrate <settings|launch|all> ...         project-local files  — scripts/migrate.py
+    dma checks <KEY> ...                          area check_commands  — scripts/checks.py
+    dma test <KEY> ...                            area test_command    — scripts/testrun.py
+    dma git <KEY> -- <args> ...                   git in the worktree  — scripts/gitcmd.py
+    dma review <report|resolve> ...               the review stage     — scripts/review.py
+    dma schema check                              config schema version — scripts/schema.py
+
+Every command but `migrate` refuses a project whose `config.yml → schema_version`
+is not the plugin's (CONFIG_OUTDATED, exit 15): stop the agents, `dma migrate all`.
 """
 
 import sys
 
 import board
+import checks
+import gitcmd
 import issue
+import migrate
 import pr
+import review
+import schema
 import sentinel
 import task_branch
+import testrun
 import workspace
 import worktree
 
@@ -26,6 +41,10 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 1
     group, rest = argv[1], argv[2:]
+    if group == "schema":
+        return schema.main(rest)
+    if group != "migrate":
+        schema.require(issue.CONFIG_PATH)   # an outdated project runs nothing but its migration
     if group == "issue":
         return issue.main(rest)
     if group == "branch":
@@ -40,6 +59,16 @@ def main(argv):
         return sentinel.main(rest)
     if group == "board":
         return board.main(rest)
+    if group == "migrate":
+        return migrate.main(rest)
+    if group == "checks":
+        return checks.main(rest)
+    if group == "review":
+        return review.main(rest)
+    if group == "test":
+        return testrun.main(rest)
+    if group == "git":
+        return gitcmd.main(rest)
     print(__doc__.strip(), file=sys.stderr)
     return 1
 

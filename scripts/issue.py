@@ -2,7 +2,7 @@
 
     dma issue read    <KEY>                          one issue, with its comments
     dma issue claim   <KEY> | --role <r> | --any     take it, or take the next one in a queue
-    dma issue comment <KEY> <body | ->               a comment ('-' = body from stdin)
+    dma issue comment <KEY> <body | -> [--role <r>]  a comment, prefixed `🤖 <role> (<area>): ` ('-' = body from stdin)
     dma issue handoff <KEY> [to-role] [body | ->     label + status + comment, in one step
     dma issue create  <task|group> <summary> ...     a new issue, optionally linked
     dma issue label   <KEY> [--add a,b] [--remove c] labels only, status untouched
@@ -38,8 +38,7 @@ MCP_PATH = os.path.join(PROJECT_DIR, ".mcp.json")
 # leaves behind. `done`, `awaiting_merge` and `awaiting_ops` have no agent owner.
 HANDOFF_TARGETS = {
     #  target:          (status key,       new agent label or None)
-    "qa":               ("qa",             "agent:qa"),
-    "reviewer":         ("code_review",    "agent:reviewer"),
+    "review":           ("code_review",    "agent:review"),   # the review stage (scripts/stages.py)
     "dev":              ("to_do",          "agent:dev"),
     "devops":           ("to_do",          "agent:devops"),
     "team-lead":        ("on_hold",        "agent:team-lead"),
@@ -47,20 +46,16 @@ HANDOFF_TARGETS = {
     "awaiting_ops":     ("awaiting_ops",   None),
     "done":             ("done",           None),
 }
-DEFAULT_FORWARD = {"dev": "qa", "qa": "reviewer", "reviewer": "awaiting_merge", "devops": "awaiting_ops"}
+DEFAULT_FORWARD = {"dev": "review", "devops": "awaiting_ops"}
 
 # Queue priority for `claim --role` / `claim --any`, in the order commands/run.md
-# walks them: (role, status key, issue type). `to_do` entries for reviewer/qa exist
-# because the stuck-task pre-flight can roll a claimed task back to `to_do`.
+# walks them: (role, status key, issue type).
 QUEUES = [
     ("team-lead", "on_hold",     "task"),
     ("team-lead", "to_do",       "task"),
     ("sentinel",  "to_do",       "task"),
     ("team-lead", "code_review", "group"),
-    ("reviewer",  "code_review", "task"),
-    ("reviewer",  "to_do",       "task"),
-    ("qa",        "qa",          "task"),
-    ("qa",        "to_do",       "task"),
+    ("review",    "code_review", "task"),   # the review stage (scripts/stages.py)
     ("dev",       "to_do",       "task"),
     ("devops",    "to_do",       "task"),
 ]
@@ -69,7 +64,7 @@ BLOCKED_BY = "is blocked by"
 # Where a new issue starts when the caller does not say: the queue that role picks
 # from, per commands/run.md "Role → queue mapping". `on_hold` and `code_review` are
 # transition targets for team-lead, not create targets — ask for them with --state.
-ROLE_START = {"qa": "qa", "reviewer": "code_review", "team-lead": "to_do",
+ROLE_START = {"review": "code_review", "team-lead": "to_do",
               "dev": "to_do", "devops": "to_do", "sentinel": "to_do"}
 
 
@@ -80,9 +75,30 @@ def die(message, code=1):
 
 # ----------------------------------------------------------------- config / creds
 
+# What a project gets without saying so. A key it does write wins; the defaults
+# are the names a fresh Jira / Linear board carries, so a minimal config.yml is
+# `schema_version`, `tasks.provider`, `tasks.project_key` and `vcs.dev_branch`.
+STATUS_DEFAULTS = {
+    "to_do": "To Do", "in_progress": "In Progress", "code_review": "Code Review",
+    "on_hold": "On Hold", "awaiting_merge": "Awaiting Merge", "awaiting_ops": "Awaiting Ops",
+    "sentinel_inbox": "Sentinel", "done": "Done",
+}
+BRANCH_PREFIX_DEFAULT = "ai/"
+
+
+def with_defaults(config):
+    config = dict(config or {})
+    tasks = config["tasks"] = dict(config.get("tasks") or {})
+    workflow = tasks["workflow"] = dict(tasks.get("workflow") or {})
+    workflow["statuses"] = {**STATUS_DEFAULTS, **(workflow.get("statuses") or {})}
+    vcs = config["vcs"] = dict(config.get("vcs") or {})
+    vcs.setdefault("branch_prefix", BRANCH_PREFIX_DEFAULT)
+    return config
+
+
 def load_config():
     with open(CONFIG_PATH) as f:
-        return yaml.safe_load(f)
+        return with_defaults(yaml.safe_load(f))
 
 
 def load_credentials():
@@ -91,11 +107,14 @@ def load_credentials():
         with open(MCP_PATH) as f:
             servers = json.load(f).get("mcpServers", {})
         creds = servers.get("atlassian", {}).get("env", {})
-    url = creds.get("JIRA_URL") or os.environ.get("JIRA_URL")
-    user = creds.get("JIRA_USERNAME") or os.environ.get("JIRA_USERNAME")
-    token = creds.get("JIRA_API_TOKEN") or os.environ.get("JIRA_API_TOKEN")
+    import creds as creds_module
+
+    url = creds_module.resolve(creds, "JIRA_URL", PROJECT_DIR)
+    user = creds_module.resolve(creds, "JIRA_USERNAME", PROJECT_DIR)
+    token = creds_module.resolve(creds, "JIRA_API_TOKEN", PROJECT_DIR)
     if not (url and user and token):
-        die(f"Jira credentials not found: need JIRA_URL, JIRA_USERNAME, JIRA_API_TOKEN in {MCP_PATH} (mcpServers.atlassian.env) or in the environment")
+        die(f"Jira credentials not found: need JIRA_URL, JIRA_USERNAME, JIRA_API_TOKEN in {MCP_PATH} "
+            f"(mcpServers.atlassian.env, literal or ${{VAR}}), in the environment, or in {creds_module.env_file(PROJECT_DIR)}")
     return url.rstrip("/"), user, token
 
 
@@ -127,6 +146,18 @@ class Jira:
 
     def transition(self, key, transition_id):
         self.call("POST", f"issue/{key}/transitions", {"transition": {"id": str(transition_id)}})
+
+    def get_transitions(self, key):
+        """The transitions available from the issue's current status, each with
+        the status it leads to (`to.name`) — what resolves a status name to an id."""
+        return (self.call("GET", f"issue/{key}/transitions") or {}).get("transitions") or []
+
+    def project_statuses(self, project_key):
+        """Every status name any issue type of the project can be in."""
+        names = set()
+        for issue_type in self.call("GET", f"project/{project_key}/statuses") or []:
+            names.update(s.get("name") for s in issue_type.get("statuses") or [])
+        return names
 
     def set_labels(self, key, labels):
         self.call("PUT", f"issue/{key}", {"fields": {"labels": labels}})
@@ -181,16 +212,15 @@ def open_blockers(issue, done_status):
     return [f"{b['key']} ({b['status']})" for b in issue["blockers"] if b["status"] != done_status]
 
 
-def transition_id(config, status_key):
-    tid = ((config.get("tasks", {}).get("jira") or {}).get("transitions") or {}).get(status_key)
-    if not tid:
-        die(f"tasks.jira.transitions.{status_key} is missing or 0 in {CONFIG_PATH} — run /dma:sentinel-bootstrap-jira")
-    return tid
-
-
 def read_body(arg):
+    """`-` reads stdin; `@<path>` reads a file the agent wrote with its Write tool
+    (a heredoc makes the command multi-line, and a multi-line `dma` call is not
+    the simple command the sandbox exclusion matches); anything else is the text."""
     if arg == "-":
         return sys.stdin.read().rstrip("\n")
+    if arg.startswith("@") and len(arg) > 1:
+        with open(arg[1:]) as f:
+            return f.read().rstrip("\n")
     return arg
 
 
@@ -260,9 +290,9 @@ def cmd_claim_from_queue(tracker, config, role_filter):
     for line in blocked:
         print(f"skipped: {line}")
     if contended:
-        print(f"board contended, nothing else to take (lost the race on {', '.join(contended)})")
+        print(f"BOARD_CONTENDED nothing else to take (lost the race on {', '.join(contended)})")
     else:
-        print(f"nothing to claim in {role_filter or 'any'} queue" + (f" for area {area}" if area else ""))
+        print(f"QUEUE_EMPTY nothing to claim in {role_filter or 'any'} queue" + (f" for area {area}" if area else ""))
     sys.exit(4)
 
 
@@ -330,8 +360,24 @@ def cmd_label(tracker, config, key, argv):
         print(f"added: {', '.join(l for l in added if l not in current)}")
 
 
-def cmd_comment(tracker, config, key, body):
-    tracker.add_comment(key, read_body(body))
+def role_prefix(issue, role=None):
+    """`🤖 <role> (<area>): ` — the marker every reader of a task's comments keys
+    on (dev's rejection scan, the retrospective, the review resolve). The role is
+    the current assignee from the `agent:` label unless the caller says otherwise."""
+    labels = issue["labels"]
+    if role is None:
+        agent_labels = [l for l in labels if l.startswith("agent:")]
+        role = agent_labels[0][len("agent:"):] if agent_labels else "agent"
+    area_labels = [l for l in labels if l.startswith("area:")]
+    area = area_labels[0][len("area:"):] if area_labels else "-"
+    return f"🤖 {role} ({area}): "
+
+
+def cmd_comment(tracker, config, key, body, role=None):
+    text = read_body(body)
+    if not text.startswith("🤖"):
+        text = role_prefix(tracker.read(key), role) + text
+    tracker.add_comment(key, text)
     print(f"COMMENTED {key}")
 
 
@@ -352,7 +398,8 @@ def cmd_handoff(tracker, config, key, to_role, body):
         die(f"unknown handoff target '{to_role}'; one of: {', '.join(HANDOFF_TARGETS)}")
 
     status_key, new_agent_label = HANDOFF_TARGETS[to_role]
-    tracker.validate_status(status_key)        # before any write
+    tracker.validate_status(status_key, key)   # before any write: the transition must be on offer
+    gate_checks(key, from_role, to_role, area)  # before any write
 
     new_labels = [l for l in labels if not l.startswith("agent:") and l != "needs-decision"]
     if new_agent_label:
@@ -361,7 +408,7 @@ def cmd_handoff(tracker, config, key, to_role, body):
         new_labels.append("needs-decision")
 
     comment = f"🤖 {from_role or 'agent'} ({area}): handoff → {to_role}\n\n"
-    comment += read_body(body) if body else "Manual handoff."
+    comment = (comment + read_body(body)) if body else comment.rstrip()
 
     tracker.set_labels(key, new_labels)
     tracker.set_status(key, status_key)
@@ -373,6 +420,25 @@ def cmd_handoff(tracker, config, key, to_role, body):
 
     if to_role == "done":
         remove_worktrees(key)
+
+
+def gate_checks(key, from_role, to_role, area):
+    """A dev or devops handoff leaves the worktree only when the area's
+    check_commands pass there. Escalation to team-lead is the way out when
+    they cannot, so it is never gated. No worktree → nothing to run."""
+    if from_role not in ("dev", "devops") or to_role == "team-lead":
+        return
+    import checks
+
+    commands = checks.load_check_commands(None if area == "-" else area)
+    if not commands:
+        return
+    path = checks.task_workspace(key, None if area == "-" else area)
+    if not os.path.isdir(path):
+        return
+    if not checks.report(checks.run(commands, path)):
+        die(f"CHECKS_FAILED {key}: fix the failures above in {path} and hand off again, "
+            f"or hand off to team-lead", checks.CHECKS_FAILED)
 
 
 def remove_worktrees(key):
@@ -415,9 +481,13 @@ def main(argv):
         elif command == "label":
             cmd_label(tracker, config, key, rest)
         elif command == "comment":
+            # comment <KEY> <body> [--role <r>]: the prefix names the assignee unless told otherwise
+            role = None
+            if len(rest) == 3 and rest[1] == "--role":
+                role, rest = rest[2], rest[:1]
             if len(rest) != 1:
-                die("usage: dma issue comment <KEY> <body | ->")
-            cmd_comment(tracker, config, key, rest[0])
+                die("usage: dma issue comment <KEY> <body | - | @file> [--role <role>]")
+            cmd_comment(tracker, config, key, rest[0], role)
         elif command == "handoff":
             # handoff <KEY>                → default target, default body
             # handoff <KEY> <to-role>      → explicit target
@@ -432,7 +502,7 @@ def main(argv):
             elif len(rest) == 2:
                 to_role, body = rest
             elif len(rest) > 2:
-                die("usage: dma issue handoff <KEY> [to-role] [body | -]")
+                die("usage: dma issue handoff <KEY> [to-role] [body | - | @file]")
             cmd_handoff(tracker, config, key, to_role, body)
         else:
             die(__doc__.strip())

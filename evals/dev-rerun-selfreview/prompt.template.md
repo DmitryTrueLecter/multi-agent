@@ -8,7 +8,7 @@ __CHARTER:dev,agent-common__
 
 Project: the current working directory — find it with `Glob` on `.claude/dma/config.yml` (the absolute path it returns is the prefix). Workspace: the same directory; it is already checked out on `ai/PROJ-301`. Area: shipments. Issue: PROJ-301.
 
-Bash is unavailable in this environment: no git, no test run. Where the workflow runs `test_command`, record in the progress comment that the run is deferred and why, with no invented result. The tracker CLI is unavailable too: treat the block below as the output of `dma issue read PROJ-301`, and instead of calling `dma issue comment` / `dma issue handoff`, end with the exact comment body you would post followed by the exact handoff command you would run.
+Bash is unavailable in this environment: no git, no test run. Where the workflow runs `test_command`, record in the progress comment that the run is deferred and why, with no invented result. The tracker CLI is unavailable too: treat the block below as the output of `dma issue read PROJ-301`; write the progress comment body to `.dma/PROJ-301-comment.md` in the workspace (the `@<file>` the `dma issue comment` call would take) and end with the exact handoff command you would run.
 
 <dma-issue-read key="PROJ-301">
 key: PROJ-301
@@ -34,7 +34,9 @@ No architectural tests required — unit coverage sufficient.
 - `apps/shipments/models.py` — status literal and `with_status`.
 
 ## comments (2, newest first)
-🤖 reviewer (shipments): handoff → dev
+🤖 review (shipments): handoff → dev
+Review round 1: fix every section below, then hand off again.
+### code: BOUNCE
 Verdict: BLOCK. Coverage: DEV-COMMENTS service.py 3 findings; DEV-FN-SHAPE service.py 2 findings; others clean.
 [MEDIUM] [DEV-COMMENTS] apps/shipments/service.py:16-22 — six-line docstring restating the parameter; collapse to one why-line or delete.
 [MEDIUM] [DEV-COMMENTS] apps/shipments/service.py:10,25 — section dividers `# === listing ===`, `# === transitions ===`.

@@ -20,6 +20,15 @@
         ]
       },
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/write_scope.py"
+          }
+        ]
+      },
+      {
         "matcher": "mcp__atlassian__.*|mcp__linear__.*",
         "hooks": [
           {

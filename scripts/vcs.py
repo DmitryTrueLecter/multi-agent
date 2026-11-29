@@ -68,13 +68,16 @@ class Bitbucket:
         if os.path.exists(mcp_path):
             with open(mcp_path) as f:
                 creds = json.load(f).get("mcpServers", {}).get("atlassian", {}).get("env", {})
-        url = creds.get("BITBUCKET_URL") or os.environ.get("BITBUCKET_URL") or "https://bitbucket.org"
-        user = creds.get("BITBUCKET_USERNAME") or os.environ.get("BITBUCKET_USERNAME")
-        token = creds.get("BITBUCKET_APP_PASSWORD") or os.environ.get("BITBUCKET_APP_PASSWORD")
+        import creds as creds_module
+
+        project_dir = os.path.dirname(mcp_path)
+        url = creds_module.resolve(creds, "BITBUCKET_URL", project_dir) or "https://bitbucket.org"
+        user = creds_module.resolve(creds, "BITBUCKET_USERNAME", project_dir)
+        token = creds_module.resolve(creds, "BITBUCKET_APP_PASSWORD", project_dir)
         if not (user and token):
             raise VcsError("Bitbucket credentials not found: need BITBUCKET_USERNAME and "
-                           f"BITBUCKET_APP_PASSWORD in {mcp_path} (mcpServers.atlassian.env) "
-                           "or in the environment")
+                           f"BITBUCKET_APP_PASSWORD in {mcp_path} (mcpServers.atlassian.env, literal or ${{VAR}}), "
+                           f"in the environment, or in {creds_module.env_file(project_dir)}")
         self.base = api_base(url)
         self.auth = "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()
 
@@ -273,5 +276,5 @@ def open_vcs(repo_path, mcp_path, remote="origin"):
         if backend.host in remote_url:
             return backend(remote_url, mcp_path) if backend is Bitbucket \
                 else backend(remote_url, mcp_path, repo_path)
-    raise Unsupported(f"remote '{remote_url}' is on no host this CLI knows "
+    raise Unsupported(f"NO_BACKEND remote '{remote_url}' is on no host this CLI knows "
                       f"({', '.join(b.host for b in BACKENDS)})")

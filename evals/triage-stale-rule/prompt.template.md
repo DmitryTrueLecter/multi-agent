@@ -25,7 +25,7 @@ blocked by: -
 ## description
 *Where:* areas/notify/area.yml : review_checks NOTIFY-TEMPLATE-WARM + paired guideline
 
-*Reporter:* reviewer
+*Reporter:* code
 
 *Originating:* NOTIFY-77
 

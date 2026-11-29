@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-spec-tests-blind
+description: "spec_tests on the shipments task after dev's second attempt: expected tests first, matched by assertion; `ship` has no test although dev's Self-review names one, and the qa.yml two-step edge case is uncovered; report written to the .dma body file, verdict bounce, no production body read."
+tags: [review, spec_tests]
+context:
+  scaffold_script: fixture.sh

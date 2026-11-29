@@ -98,6 +98,15 @@ CASES = [
     # ---- secret / sensitive reads ----
     ("secrets", "cat .env", "cat .env", BLOCK),
     ("secrets", "grep .env in pipeline", "cat .env | grep KEY", BLOCK),
+    ("secrets", "cat .mcp.json", "cat .mcp.json", BLOCK),
+    ("secrets", "wc .mcp.json via redirect", "wc -c < .mcp.json", BLOCK),
+    ("secrets", "python one-liner over .mcp.json",
+     "python3 -c \"import json;print(json.load(open('.mcp.json')))\"", BLOCK),
+    ("secrets", "grep token in project .mcp.json", "grep TOKEN /Users/x/proj/.mcp.json", BLOCK),
+    ("secrets", "git add .mcp.json (agents never touch the file)", "git add .mcp.json", BLOCK),
+    ("secrets", "cat .mcp.json.example (template, not creds)", "cat .mcp.json.example", ALLOW),
+    ("secrets", "a project file that merely ends in mcp.json", "cat config/my-mcp.json", ALLOW),
+    ("secrets", "dma CLI reads creds itself", "dma board list --status 'To Do'", ALLOW),
     ("secrets", "ls ~/.ssh", "ls ~/.ssh", BLOCK),
     ("secrets", "cat /etc/shadow", "cat /etc/shadow", BLOCK),
 
