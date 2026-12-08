@@ -385,6 +385,20 @@ def test_cli_claim_skips_a_blocked_task(dma, project):
     assert "skipped: LOC-1 blocked by LOC-2 (In Progress)" in nothing.stdout
 
 
+def test_cli_link_after_creation_holds_the_blocked_task(dma, project):
+    """The blocker is created first, so `create --blocks` cannot name the
+    issue it blocks; `link` adds it once both exist."""
+    assert dma("create", "task", "First", "--labels", "agent:dev").returncode == 0
+    assert dma("create", "task", "Second", "--labels", "agent:dev").returncode == 0
+    linked = dma("link", "LOC-2", "--blocked-by", "LOC-1")
+    assert linked.returncode == 0, linked.stderr
+    assert "LINKED LOC-1 blocks LOC-2" in linked.stdout
+    assert "blocked by: LOC-1 (To Do)" in dma("read", "LOC-2").stdout
+    assert "CLAIMED LOC-1" in dma("claim", "--role", "dev").stdout
+    nothing = dma("claim", "--role", "dev")
+    assert nothing.returncode == 4 and "skipped: LOC-2 blocked by LOC-1 (In Progress)" in nothing.stdout
+
+
 def test_cli_unknown_key_is_an_error_not_a_traceback(dma):
     result = dma("read", "LOC-9")
     assert result.returncode == 1

@@ -9,10 +9,11 @@ Target is one of:
 - `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml` — any op.
 - `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/<role>.yml` — any op.
 - `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/` directory — `create` (via writing the first file) or `delete` (full removal).
+- `${CLAUDE_PROJECT_DIR}/.claude/dma/config.yml` — `modify` only, only in a one-area project (no `areas/` directory), and only its area keys: `paths`, `test_command`, `build_command`, `test_levels`, `check_commands`, `review_checks`, `write` (`scripts/areaconf.py → PROJECT_LEVEL_KEYS`). There they are what `area.yml` and `dev.yml` hold in a project with areas, so the same gates apply to them. Every other key in the file is unchanged, byte for byte.
 
 Out of scope, reject with `Criterion: scope`:
 - `agents/*.md`, `skills/**`, `commands/**`, `hooks/**`, `agents/sentinel/**` — shared-plugin; the path is a flag → triage.
-- `config.yml`, `settings*.json` — dedicated bootstrap skills.
+- `config.yml` outside the one-area keys above (tracker, `vcs`, `workspace`, `devops_paths`, statuses, …), and `settings*.json` — dedicated bootstrap skills.
 - `${CLAUDE_PROJECT_DIR}/.claude/dma/product/**` — the analyst's product description, written only by the analyst.
 - Anything outside `.claude/`.
 

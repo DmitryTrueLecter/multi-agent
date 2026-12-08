@@ -469,6 +469,28 @@ def test_create_records_what_the_new_issue_blocks(dma, jira):
         "in a Blocks link the inward issue is the blocker — verified against a live tracker"
 
 
+def test_link_adds_blocks_both_ways_after_creation(dma, jira):
+    jira.add_issue("T-2", "To Do")
+    jira.add_issue("T-3", "To Do")
+    result = dma("link", "T-2", "--blocks", "T-3", "--blocked-by", "T-1")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["LINKED T-2 blocks T-3", "LINKED T-1 blocks T-2"]
+    posted = [(l["inwardIssue"]["key"], l["outwardIssue"]["key"]) for l in jira.links]
+    assert posted == [("T-2", "T-3"), ("T-1", "T-2")]
+
+
+def test_link_writes_nothing_when_an_issue_is_missing(dma, jira):
+    result = dma("link", "T-1", "--blocks", "T-404")
+    assert result.returncode != 0
+    assert jira.links == []
+
+
+def test_link_refuses_a_self_link_and_no_option(dma, jira):
+    assert dma("link", "T-1", "--blocks", "T-1").returncode == 1
+    assert dma("link", "T-1").returncode == 1
+    assert jira.links == []
+
+
 def test_create_of_a_group_uses_the_group_issue_type(dma, jira):
     result = dma("create", "group", "Big thing")
     assert result.returncode == 0, result.stderr

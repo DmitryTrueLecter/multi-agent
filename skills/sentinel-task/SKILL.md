@@ -15,7 +15,7 @@ Agent(subagent_type="dma:sentinel", prompt="Project: ${CLAUDE_PROJECT_DIR}. Work
 
 ## Scope
 
-Write only files matching `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/**` for the area on the Task's `area:<area>` label. A desired effect that needs anything else — `agents/*.md`, `skills/**`, `commands/**`, `hooks/**`, `arch.yml`, `config.yml`, code — ends the task per step 9 (scope conflict); shared-plugin or arch-level prompt changes travel by `dma sentinel flag` (async) or consultation (sync). Code the Epic needs lives in paired dev / devops Tasks linked via `blocks:`. A rule whose substance you disagree with but that passes the gates is applied — taste is architect's call.
+Write only files matching `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/**` for the area on the Task's `area:<area>` label. A one-area project (no `areas/` directory; the Task carries no `area:` label) keeps those keys at the top of `config.yml` instead — `paths`, `test_command`, `build_command`, `test_levels`, `check_commands`, `review_checks`, `write` — and there you edit those keys of `<abs-workspace-path>/.claude/dma/config.yml` and nothing else in it. A desired effect that needs anything else — `agents/*.md`, `skills/**`, `commands/**`, `hooks/**`, `arch.yml`, any other `config.yml` key, code — ends the task per step 9 (scope conflict); shared-plugin or arch-level prompt changes travel by `dma sentinel flag` (async) or consultation (sync). Code the Epic needs lives in paired dev / devops Tasks linked via `blocks:`. A rule whose substance you disagree with but that passes the gates is applied — taste is architect's call.
 
 ## Procedure
 
@@ -24,7 +24,7 @@ Write only files matching `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/**` fo
 3. Resolve the base branch from the issue's `parent` field: `parent.type == "group"` → `<vcs.branch_prefix><parent.key>` (the Epic branch); otherwise `<vcs.dev_branch>`.
 4. Stay on the task branch. `Workspace: <abs-workspace-path>` is a worktree already checked out on `<vcs.branch_prefix><ISSUE-KEY>`, cut from that base. Create or switch no branches. `ARCH-EPIC-SYNC` does not apply — area prompt files do not collide with cross-area code drift.
 5. Plan the edits: translate `## Desired effect` into concrete create / modify / delete operations under `<abs-workspace-path>/.claude/dma/areas/<area>/`. Run the four gates from `structure-gates.md` on each as a self-check. Any gate fails → step 9, scope conflict; write nothing.
-6. Apply, one file per cycle, per the charter's `## Writing replacements`: before-span, fenced replacement, then `Write`. Every `Write` / `Edit` target is under `<abs-workspace-path>/.claude/dma/areas/<area>/` — the worktree, where the branch and PR live; `${CLAUDE_PROJECT_DIR}` is for reading config you do not edit (`config.yml`, `arch.yml`). Substance — rule IDs, thresholds, grep patterns — stays as the desired effect prescribed; polish is voice and structure only.
+6. Apply, one file per cycle, per the charter's `## Writing replacements`: before-span, fenced replacement, then `Write`. Every `Write` / `Edit` target is under `<abs-workspace-path>/.claude/dma/areas/<area>/`, or, in a one-area project, `<abs-workspace-path>/.claude/dma/config.yml` (its area keys only) — the worktree, where the branch and PR live; `${CLAUDE_PROJECT_DIR}` is for reading config you do not edit (`config.yml`, `arch.yml`). Substance — rule IDs, thresholds, grep patterns — stays as the desired effect prescribed; polish is voice and structure only.
 7. Commit (no push yet):
    ```
    <ISSUE-KEY> subject line

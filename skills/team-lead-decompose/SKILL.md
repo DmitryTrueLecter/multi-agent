@@ -60,7 +60,13 @@ Links to spec sections, existing code to follow.
 
 ### Dependencies
 
-Pass `blocks:<KEY1>,<KEY2>` to `dma issue create` when creating issues — the skill creates the `Blocks` dependency links in one call.
+A dependency is a `Blocks` link, never a sentence in a description: `dma issue claim` skips a `to_do` task while any blocker is not done, and prose holds nothing back. The blocker is usually created first, before the task it blocks has a key, so create the tasks, then link them once both exist:
+
+```
+dma issue link <BLOCKED-KEY> --blocked-by <BLOCKER-KEY1>,<BLOCKER-KEY2>
+```
+
+(`--blocks <KEY1>,<KEY2>` links the other way; `dma issue create … --blocks` does the same at creation when the blocked issue already exists.) Link before the blocked task can be claimed — in practice, right after creating the batch.
 
 ### Linking to epic
 

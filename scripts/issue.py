@@ -6,6 +6,7 @@
     dma issue handoff <KEY> [to-role] [body | ->     label + status + comment, in one step
     dma issue create  <task|group> <summary> ...     a new issue, optionally linked
     dma issue label   <KEY> [--add a,b] [--remove c] labels only, status untouched
+    dma issue link    <KEY> [--blocks a,b] [--blocked-by c,d]   dependency links, after creation
 
 Project root = $CLAUDE_PROJECT_DIR, else the current directory. Reads
 <project>/.claude/dma/config.yml (provider, status names, jira transition ids)
@@ -363,6 +364,33 @@ def cmd_label(tracker, config, key, argv):
         print(f"added: {', '.join(l for l in added if l not in current)}")
 
 
+def cmd_link(tracker, config, key, argv):
+    """dma issue link <KEY> [--blocks a,b] [--blocked-by c,d] — the dependency
+    `create --blocks` sets, for issues that already exist: the blocker is often
+    created first, before the issue it blocks has a key."""
+    usage = "usage: dma issue link <KEY> [--blocks K1,K2] [--blocked-by K3,K4]"
+    options, rest = {}, argv
+    while rest:
+        if rest[0] not in ("--blocks", "--blocked-by") or len(rest) < 2:
+            die(usage)
+        options[rest[0][2:]] = [k for k in rest[1].split(",") if k]
+        rest = rest[2:]
+    blocks, blocked_by = options.get("blocks", []), options.get("blocked-by", [])
+    if not (blocks or blocked_by):
+        die(usage)
+    if key in blocks + blocked_by:
+        die(f"{key} cannot block itself")
+    # Every issue named must exist before any link is written.
+    for other in [key] + blocks + blocked_by:
+        tracker.read(other)
+    if blocks:
+        tracker.add_blocks(key, blocks)
+        print(f"LINKED {key} blocks {', '.join(blocks)}")
+    for blocker in blocked_by:
+        tracker.add_blocks(blocker, [key])
+        print(f"LINKED {blocker} blocks {key}")
+
+
 def role_prefix(issue, role=None):
     """`🤖 <role> (<area>): ` — the marker every reader of a task's comments keys
     on (dev's rejection scan, the retrospective, the review resolve). The role is
@@ -483,6 +511,8 @@ def main(argv):
             cmd_create(tracker, config, [key] + rest)
         elif command == "label":
             cmd_label(tracker, config, key, rest)
+        elif command == "link":
+            cmd_link(tracker, config, key, rest)
         elif command == "comment":
             # comment <KEY> <body> [--role <r>]: the prefix names the assignee unless told otherwise
             role = None
