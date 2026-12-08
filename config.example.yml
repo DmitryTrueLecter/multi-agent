@@ -40,7 +40,7 @@ tasks:
       on_hold: "On Hold"
       awaiting_merge: "Awaiting Merge"
       awaiting_ops: "Awaiting Ops"     # devops handoff target — human executes runbook here
-      # awaiting_sign: "Awaiting Sign"   # only with vcs.human_prs — human runs `dma sign`
+      awaiting_sign: "Awaiting Sign"   # used only with vcs.human_prs — human runs `dma sign`; a tracker without it is fine otherwise
       sentinel_inbox: "Sentinel"       # where `dma sentinel flag` files prompt defects; sentinel triages from here
       done: "Done"
 

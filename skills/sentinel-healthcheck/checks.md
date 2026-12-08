@@ -64,10 +64,10 @@ No check in this stage has an auto-fix — every value here carries user-choice 
 - **HC-CFG-001** — `vcs.dev_branch` set.
   - Severity: CRITICAL. Detection: non-empty string. Manual fix: set in `config.yml`.
 
-- **HC-CFG-003** — `tasks.provider` ∈ {`linear`, `jira`}.
+- **HC-CFG-003** — `tasks.provider` ∈ {`linear`, `jira`, `local`}. `local` is the board of Markdown files under `.claude/dma/tasks/<status key>/` (scripts/tracker.py `LocalTracker`): no server, no credentials.
   - Severity: CRITICAL. Detection: value match. Manual fix: set the value.
 
-- **HC-CFG-004** — The tracker's project identity is set: `tasks.project_key` for `provider: jira`; `tasks.team_key` (and `tasks.project` when the team has several) for `provider: linear`.
+- **HC-CFG-004** — The tracker's project identity is set: `tasks.project_key` for `provider: jira` and for `provider: local` (there it is the issue prefix: `LOC` → `LOC-1`); `tasks.team_key` (and `tasks.project` when the team has several) for `provider: linear`.
   - Severity: CRITICAL. Detection: non-empty strings for the provider's keys only. Manual fix: set in `config.yml`; the Jira key is the issue prefix (`AITSAI-773` → `AITSAI`), the Linear team key likewise.
 
 - **HC-CFG-005** — `tasks.workflow.statuses` has all required semantic keys: `to_do`, `in_progress`, `code_review`, `on_hold`, `awaiting_merge`, `awaiting_ops`, `sentinel_inbox`, `done`. Each maps to a non-empty string. Without `sentinel_inbox`, `dma sentinel flag` refuses to file — every agent's flag path is dead.
@@ -100,7 +100,7 @@ For each subdirectory `<area>` under `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/`.
   - Severity: WARN. Manual fix: decide whether QA is enforced; if yes, route through architect.
 
 - **HC-AREA-004** — `dev.yml → write` covers the tests the area runs: the test path `area.yml → test_command` names (its last path argument, e.g. `tests/integration/apps/api` in `… pytest tests/integration/apps/api`) matches at least one `write` glob. Without it the write hook denies the dev its own tests and every test task escalates to team-lead.
-  - Severity: WARN. Detection: take the last argument of `test_command` that looks like a path (contains `/` or ends in `.py`, `.ts`, `.spec.*`), and fnmatch it and its parent directories against each `write` glob. SKIPPED when `test_command` names no path (the runner picks tests up by convention).
+  - Severity: WARN. Detection: take the last argument of `test_command` that looks like a path (contains `/` or ends in `.py`, `.ts`, `.spec.*`). The command runs from the worktree root unless it changes directory first: a leading `cd <dir> &&` or `cd <dir>;` (also inside `( … )`) makes that path relative to `<dir>` — `cd app && pytest tests/unit` tests `app/tests/unit`. Join them, then fnmatch the result and its parent directories against each `write` glob (globs are relative to the project root). SKIPPED when `test_command` names no path (the runner picks tests up by convention).
   - Manual fix: add the glob to `dev.yml → write` (sentinel `Mode: migrate` step 5 proposes it).
 
 - **HC-MIG-002** — `config.yml → schema_version` is the plugin's (`dma schema check` exits 0). Below it every other CLI command refuses with `CONFIG_OUTDATED`, so this is the first thing to fix.
@@ -117,7 +117,7 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
 
 - **HC-CRED-001** — the tracker credentials the CLI needs are readable.
   - Severity: CRITICAL. Every tracker command (`dma issue …`, `dma board …`) reads them and fails without them. The CLI talks to the tracker over HTTP itself — it does not go through MCP — so it reads `.mcp.json` purely as a credentials file, and a fresh edit takes effect on the next command with no restart.
-  - Detection: `dma board list --status <statuses.to_do>` exits 0. A failure naming `JIRA_URL` / `LINEAR_API_KEY` means the credentials are missing; `NO_BACKEND` means `tasks.provider` names a tracker the CLI has no backend for.
+  - Detection: `dma board list --status <statuses.to_do>` exits 0. A failure naming `JIRA_URL` / `LINEAR_API_KEY` means the credentials are missing; `NO_BACKEND` means `tasks.provider` names a tracker the CLI has no backend for. `local` reads no credentials: the same command passing means the board folder is readable.
   - Manual fix: for `jira`, `mcpServers.atlassian.env` in `${CLAUDE_PROJECT_DIR}/.mcp.json` needs `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`; for `linear`, `mcpServers.linear.env.LINEAR_API_KEY` (or the `LINEAR_API_KEY` environment variable). The same file still registers the MCP servers the agents use for anything outside the CLI, and *that* part does need a Claude Code restart after an edit.
 
 - **HC-CRED-002** — the VCS credentials the CLI needs are readable.
@@ -125,15 +125,15 @@ Skip entirely if any of HC-FS-005, HC-CFG-003, HC-CFG-005 failed. No auto-fix in
   - Detection: `dma board reconcile` exits 0 (it is safe to run — with nothing in `<statuses.awaiting_merge>` it only reads). `NO_BACKEND` means the git remote is on a host with no backend.
   - Manual fix: Bitbucket needs `BITBUCKET_USERNAME` and `BITBUCKET_APP_PASSWORD` in `mcpServers.atlassian.env`; GitHub needs either the `gh` CLI authenticated on PATH or `GITHUB_TOKEN` in the environment.
 
-- **HC-BOARD-001** — For each value in `tasks.workflow.statuses`: the tracker exposes that status display name.
+- **HC-BOARD-001** — For each value in `tasks.workflow.statuses`: the tracker exposes that status display name. `awaiting_sign` is checked only when `vcs.human_prs` is set — nothing moves an issue there otherwise.
   - Severity: WARN per missing status.
-  - Detection: `dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have.
+  - Detection: `dma board list --status "<display name>"` per configured status; a failure naming the status means the tracker does not have it. On `linear` the message lists the states the team does have. On `local` every configured status is a folder the CLI makes itself, so this passes by construction.
   - Manual fix: create the missing status in the tracker, or correct the display name in `config.yml`.
 
 - **HC-BOARD-002** — Required labels exist in tracker: `agent:dev`, `agent:review`, `agent:devops`, `agent:team-lead`, `needs-decision`.
   - Severity: WARN per missing label.
   - Detection: `dma board list --label <label>` per label. Exit 0 means the tracker knows it, whatever the result count; a non-zero exit naming the label means it does not.
-  - Manual fix: create the missing label. On `linear` a label is created on first use by `dma issue create` / `dma issue handoff`, so a missing one there is only a warning about spelling.
+  - Manual fix: create the missing label. On `linear` a label is created on first use by `dma issue create` / `dma issue handoff`, so a missing one there is only a warning about spelling. On `local` a label is free text in the issue file — nothing to create; HC-BOARD-002…004 pass by construction.
 
 - **HC-BOARD-003** — For each `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/`: label `area:<area>` exists in tracker. SKIPPED for a one-area project (no `areas/`, no area labels).
   - Severity: WARN. Detection: as HC-BOARD-002. Manual fix: create label.
