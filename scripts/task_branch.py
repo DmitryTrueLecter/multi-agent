@@ -122,7 +122,10 @@ def sync_epic(workspace, settings, epic_key):
         raise Stop(10, f"EPIC_MISSING {epic_branch} on {settings.remote}")
 
     git(workspace, "checkout", "--detach", f"{settings.remote}/{epic_branch}")
-    merge = subprocess.run(["git", "-C", workspace, "merge", "--no-edit",
+    # Never signed here, whatever the human's git config says: an agent cannot
+    # answer a pinentry, and a branch bound for a signed one is signed whole by
+    # `dma sign` (scripts/signing.py).
+    merge = subprocess.run(["git", "-C", workspace, "-c", "commit.gpgsign=false", "merge", "--no-edit",
                             f"{settings.remote}/{settings.dev_branch}"], capture_output=True, text=True)
     if merge.returncode != 0:
         conflicted = git(workspace, "diff", "--name-only", "--diff-filter=U")

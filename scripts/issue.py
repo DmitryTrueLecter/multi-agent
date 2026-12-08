@@ -36,7 +36,7 @@ CONFIG_PATH = os.path.join(PROJECT_DIR, ".claude", "dma", "config.yml")
 MCP_PATH = os.path.join(PROJECT_DIR, ".mcp.json")
 
 # Where each handoff target lands: the status it moves to and the agent label it
-# leaves behind. `done`, `awaiting_merge` and `awaiting_ops` have no agent owner.
+# leaves behind. `done` and the `awaiting_*` statuses have no agent owner.
 HANDOFF_TARGETS = {
     #  target:          (status key,       new agent label or None)
     "review":           ("code_review",    "agent:review"),   # the review stage (scripts/stages.py)
@@ -45,6 +45,7 @@ HANDOFF_TARGETS = {
     "team-lead":        ("on_hold",        "agent:team-lead"),
     "awaiting_merge":   ("awaiting_merge", None),
     "awaiting_ops":     ("awaiting_ops",   None),
+    "awaiting_sign":    ("awaiting_sign",  None),   # the human runs `dma sign` (scripts/signing.py)
     "done":             ("done",           None),
 }
 DEFAULT_FORWARD = {"dev": "review", "devops": "awaiting_ops"}
@@ -82,6 +83,7 @@ def die(message, code=1):
 STATUS_DEFAULTS = {
     "to_do": "To Do", "in_progress": "In Progress", "code_review": "Code Review",
     "on_hold": "On Hold", "awaiting_merge": "Awaiting Merge", "awaiting_ops": "Awaiting Ops",
+    "awaiting_sign": "Awaiting Sign",
     "sentinel_inbox": "Sentinel", "done": "Done",
 }
 BRANCH_PREFIX_DEFAULT = "ai/"

@@ -57,6 +57,7 @@ For each such group issue:
      - **Full test suite per area**: for each `area:*` touched by the Epic, read its `test_command` from `${CLAUDE_PROJECT_DIR}/.claude/dma/areas/<area>/area.yml` and run it in the area's workspace via subshell: `( cd <workspace.path> && <test_command> )`.
 
      On any failure (build/typecheck gate, import smoke, or tests) for any area: do **not** open a PR; run `dma issue comment <EPIC-KEY> @<file> --role team-lead` with the failure details, leave Epic in `In Progress` with `agent:team-lead`; surface to user and stop.
+   - **`<workspace.dev_branch>` listed in `config.yml → vcs.human_prs`** — the PR into it is the user's, not yours: do not run `dma pr open` (it refuses with `HUMAN_PR_ONLY`). Run `dma issue handoff <EPIC-KEY> awaiting_sign <closing-comment>` instead, the closing comment as below minus the PR URL, and tell the user: `<EPIC-KEY> is ready: run dma sign <EPIC-KEY> in your terminal (your key signs <vcs.branch_prefix><EPIC-KEY>), then open the PR from the link it prints.` `dma sign` moves the Epic to `awaiting_ops` itself; the rest of this step does not apply. Every other workspace continues below.
    - **Open a PR for each affected workspace**: `<vcs.branch_prefix><EPIC-KEY>` → `<workspace.dev_branch>`. Direct push to `<workspace.dev_branch>` is blocked by `bash_safety.py` — integration always goes through PR review.
 
      For each workspace, call:

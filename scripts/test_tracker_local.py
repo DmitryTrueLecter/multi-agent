@@ -47,9 +47,24 @@ def path_of(board, status_key, key):
 
 def test_opening_lays_out_one_folder_per_status_and_ignores_itself(board):
     for status_key in issue.STATUS_DEFAULTS:
-        assert os.path.isdir(os.path.join(board.root, status_key))
+        if status_key != "awaiting_sign":
+            assert os.path.isdir(os.path.join(board.root, status_key))
+    assert not os.path.exists(os.path.join(board.root, "awaiting_sign")), "only with vcs.human_prs"
     with open(os.path.join(board.root, ".gitignore")) as f:
         assert f.read() == "*\n"
+
+
+def test_awaiting_sign_folder_comes_with_human_prs(tmp_path):
+    config = issue.with_defaults({"tasks": {"provider": "local", "project_key": "LOC"},
+                                  "vcs": {"human_prs": ["main"]}})
+    backend = tracker.LocalTracker(config, root=str(tmp_path / "tasks"))
+    assert os.path.isdir(os.path.join(backend.root, "awaiting_sign"))
+
+
+def test_a_move_into_a_status_without_a_folder_makes_it(board):
+    key = board.create("task", "One")
+    board.set_status(key, "awaiting_sign")
+    assert board.read(key)["status"] == "Awaiting Sign"
 
 
 def test_an_existing_gitignore_is_left_alone(tmp_path):

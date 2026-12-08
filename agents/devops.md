@@ -87,7 +87,7 @@ If both `Issue:` and `Mode: consultation` are present, treat as Mode A and put t
    ```
    Write the description to that file with the `Write` tool first; one simple command, no heredoc.
 
-   Capture the PR URL. If `dma pr open` errors, stop: `dma issue comment <ISSUE-KEY> <error>`, leave at `in_progress`.
+   Capture the PR URL. `HUMAN_PR_ONLY` means the destination is a branch whose PRs the user opens after signing (`vcs.human_prs`): open none, and hand off per step 10's `HUMAN_PR_ONLY` line — the runbook in step 8 is still yours. Any other `dma pr open` error: stop, `dma issue comment <ISSUE-KEY> <error>`, leave at `in_progress`.
 
    **If no files changed** (runbook-only task), skip this step — the runbook lives entirely in the issue comments.
 
@@ -119,6 +119,7 @@ If both `Issue:` and `Mode: consultation` are present, treat as Mode A and put t
 
 10. **Hand off by PR presence.**
     - PR opened → `dma issue handoff <ISSUE-KEY> awaiting_merge <summary>`. `dma board reconcile` closes it to `done` on merge, like a review-stage PR. Summary: the PR URL, the runbook TL;DR if any, and `Local checkout: just task <ISSUE-KEY>`.
+    - `HUMAN_PR_ONLY` in step 7 → `dma issue handoff <ISSUE-KEY> awaiting_sign <summary>`: the user signs the branch with `dma sign` and opens the PR; `dma sign` moves the task to `awaiting_merge`. Summary: the runbook TL;DR if any, and `Local checkout: just task <ISSUE-KEY>`.
     - No PR (runbook-only) → `dma issue handoff <ISSUE-KEY> awaiting_ops <summary>`. No `agent:` owner while it waits on you; the user runs `dma issue handoff <ISSUE-KEY> done <closing-note>` after executing it. Summary: "No file changes — runbook only." and the runbook TL;DR. Do not transition to `done` yourself.
 
 ## Mode B — consultation

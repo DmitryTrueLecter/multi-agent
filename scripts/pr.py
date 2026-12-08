@@ -8,7 +8,10 @@ not by which tracker the project uses. Prints the PR URL, or the host's error.
 Errors are not handled here: the caller decides, because a failed PR must leave
 the task where it is rather than being handed on.
 
-Exit codes: 0 ok · 1 error · 2 the remote is on a host with no backend
+A PR into a branch listed in `vcs.human_prs` is never opened here: it is the
+human's, after `dma sign <KEY>` (scripts/signing.py) — `HUMAN_PR_ONLY`, exit 16.
+
+Exit codes: 0 ok · 1 error · 2 the remote is on a host with no backend · 16 HUMAN_PR_ONLY
 """
 
 import os
@@ -38,6 +41,12 @@ def main(argv):
     config = issue.load_config() if os.path.exists(issue.CONFIG_PATH) else {}
     remote = ((config.get("workspace") or {}) or {}).get("remote", "origin")
     workspace = workspace or issue.PROJECT_DIR
+    import signing
+
+    if signing.required(config, destination):
+        prefix = (config.get("vcs") or {}).get("branch_prefix") or ""
+        key = source[len(prefix):] if prefix and source.startswith(prefix) else source
+        issue.die(signing.refusal(source, destination, key), signing.HUMAN_PR_ONLY)
     try:
         host = vcs_module.open_vcs(workspace, issue.MCP_PATH, remote)
         url = host.create_pull_request(source, destination, title, body)

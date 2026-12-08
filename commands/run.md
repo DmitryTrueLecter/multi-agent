@@ -80,6 +80,24 @@ A task in `<statuses.in_progress>` with an `agent:<role>` label is either being 
 
 6. **Recency hint.** Tasks claimed within the last few minutes are almost certainly running in another session; tasks claimed hours or days ago are almost certainly stuck. Show the duration so the user has the signal — do not act on it automatically.
 
+## Waiting for the user's signature (runs after the stuck-task pre-flight)
+
+When `config.yml → vcs.human_prs` is set, a task or Epic whose PR would go into one of those branches stops in `<statuses.awaiting_sign>`: the PR is the user's to open, after they sign the branch with their own key. No agent works on it, and nothing else surfaces it, so report it here, once per `/dma:run` invocation:
+
+```
+dma board list --status <statuses.awaiting_sign>
+```
+
+Empty result → continue silently. Otherwise:
+
+```
+⚠ Waiting for your signature (run in your own terminal — the key asks for the PIN and a touch):
+  - <KEY>: <summary> → dma sign <KEY>
+Then open the PR from the link it prints.
+```
+
+Never run `dma sign`, never open these PRs, never move these issues: all three are the user's.
+
 ## Epics awaiting production confirmation (runs after the stuck-task pre-flight)
 
 An Epic whose integration PR is open sits in `<statuses.awaiting_ops>` until the user confirms it works on production (`skills/team-lead-epic-closeout` step 7). Nothing else surfaces it, so report it here, once per `/dma:run` invocation:
@@ -162,6 +180,7 @@ Run one task from its current status until it reaches a status no agent role dri
 3. **After the stage's result line**, re-read the issue with `dma issue read <KEY>` and route on the new status:
    - `to_do` or `code_review` → next stage, from step 2. A send-back (review → dev) is a stage like any other.
    - `awaiting_merge`, `awaiting_ops` or `done` → the cycle is complete. Report `◆ <KEY> cycle complete — <status><, PR url when one was opened>`.
+   - `awaiting_sign` → the cycle is complete up to the user's part. Report `◆ <KEY> waiting for your signature — dma sign <KEY>, then open the PR`.
    - `on_hold` reached during the run → report `◆ <KEY> parked — <one line from the handoff comment>` and stop. The user decides; `/dma:run <KEY>` then runs the triage.
    - still `in_progress` with an `agent:` label after a clean completion → the role ended without a handoff. Report `✗ <KEY> stalled — <role> finished without moving the task` and stop; the stuck-task pre-flight surfaces it next time.
 
@@ -303,7 +322,7 @@ Every mode runs its stages through these steps; the mode decides only what happe
     ```
     dma review resolve <ISSUE-KEY>
     ```
-    It applies the rule and reports what it did: `RESOLVED … → awaiting_merge` (PR opened), `… → dev` (one bounce with every role's section), `… → team-lead` (max rounds reached). `REVIEW_INCOMPLETE` means a role never reported — treat it as an external termination. `REMOTE_MISSING` or `REMOTE_BEHIND` means the remote does not hold the reviewed tip; the command already handed the task to dev. Report the `RESOLVED` line and continue per the active mode.
+    It applies the rule and reports what it did: `RESOLVED … → awaiting_merge` (PR opened), `… → awaiting_sign` (approved; the PR goes into a `vcs.human_prs` branch, so the user signs and opens it), `… → dev` (one bounce with every role's section), `… → team-lead` (max rounds reached). `REVIEW_INCOMPLETE` means a role never reported — treat it as an external termination. `REMOTE_MISSING` or `REMOTE_BEHIND` means the remote does not hold the reviewed tip; the command already handed the task to dev. Report the `RESOLVED` line and continue per the active mode.
 
     For every other spawn, classify the final result before reporting:
 

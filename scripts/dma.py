@@ -13,6 +13,7 @@
     dma test <KEY> ...                            area test_command    — scripts/testrun.py
     dma git <KEY> -- <args> ...                   git in the worktree  — scripts/gitcmd.py
     dma review <report|resolve> ...               the review stage     — scripts/review.py
+    dma sign <KEY> [--squash] ...                 the human signs      — scripts/signing.py
     dma schema check                              config schema version — scripts/schema.py
 
 Every command but `migrate` refuses a project whose `config.yml → schema_version`
@@ -30,6 +31,7 @@ import pr
 import review
 import schema
 import sentinel
+import signing
 import task_branch
 import testrun
 import workspace
@@ -76,6 +78,8 @@ def main(argv):
         return checks.main(rest)
     if group == "review":
         return review.main(rest)
+    if group == "sign":
+        return signing.main(rest)
     if group == "test":
         return testrun.main(rest)
     if group == "git":

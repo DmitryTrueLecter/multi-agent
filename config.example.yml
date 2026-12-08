@@ -8,6 +8,12 @@ schema_version: 2
 vcs:
   dev_branch: dev
   branch_prefix: "ai/"   # all branches: <branch_prefix><ISSUE-KEY> for both Epic and Task
+  # Branches a PR into is the human's to open — typically `main` where the host
+  # requires signed commits. Agents commit unsigned and never open such a PR:
+  # the task or epic waits in awaiting_sign until the human runs `dma sign <KEY>`
+  # (their key, PIN and touch: one step per epic, not per commit), which signs
+  # the branch, pushes it and prints the link to open the PR.
+  # human_prs: [main]
 
 tasks:
   provider: # jira / linear / local — choose one
@@ -34,6 +40,7 @@ tasks:
       on_hold: "On Hold"
       awaiting_merge: "Awaiting Merge"
       awaiting_ops: "Awaiting Ops"     # devops handoff target — human executes runbook here
+      # awaiting_sign: "Awaiting Sign"   # only with vcs.human_prs — human runs `dma sign`
       sentinel_inbox: "Sentinel"       # where `dma sentinel flag` files prompt defects; sentinel triages from here
       done: "Done"
 

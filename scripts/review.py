@@ -10,6 +10,8 @@ orchestrator once every role of the stage has reported for the current round,
 and applies the rule, never a judgement:
 
     every role PASS            → verify the remote tip, open the PR, park at awaiting_merge
+                                 (into a vcs.human_prs branch: park at awaiting_sign —
+                                 the human signs with `dma sign` and opens the PR)
     any role BOUNCE            → one handoff to dev carrying every role's section
     round == stages.review.max_rounds and any BOUNCE → handoff to team-lead (on_hold)
 
@@ -125,8 +127,11 @@ def cmd_resolve(tracker, config, key):
 
 
 def approve(tracker, config, key, data, sections):
-    """Approval, as one function: remote holds the reviewed tip → PR → park."""
+    """Approval, as one function: remote holds the reviewed tip → PR → park.
+    Into a `vcs.human_prs` branch it parks in awaiting_sign instead: the human
+    signs with `dma sign` and opens the PR."""
     import checks
+    import signing
     import task_branch
     import vcs as vcs_module
 
@@ -144,6 +149,14 @@ def approve(tracker, config, key, data, sections):
 
     parent = data["parent"]
     destination = settings.branch(parent["key"]) if parent and parent["type"] == "group" else settings.dev_branch
+    if signing.required(config, destination):
+        # A PR into this branch is the human's: they sign the branch and open it.
+        issue.cmd_handoff(tracker, config, key, "awaiting_sign",
+                          f"Approved. A PR into {destination} is the human's: `dma sign {key}` signs "
+                          f"{settings.branch(key)}, then the human opens the PR.\n\n{sections}")
+        print(f"RESOLVED {key}: all roles PASS → awaiting_sign "
+              f"(PR into {destination} is the human's: dma sign {key}, then open it)")
+        return 0
     body = f"{sections}\n\n---\n**Local checkout:** `just task {key}`"
     try:
         host = vcs_module.open_vcs(workspace, issue.MCP_PATH, settings.remote)

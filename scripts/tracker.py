@@ -411,8 +411,12 @@ class LocalTracker:
         self.statuses = tasks["workflow"]["statuses"]
         self.by_name = {name: key for key, name in self.statuses.items()}
         self.root = root or os.path.join(issue_module.PROJECT_DIR, ".claude", "dma", "tasks")
+        # A folder per status to drag files into — awaiting_sign only where the
+        # project uses it (`vcs.human_prs`); a move there makes its folder.
+        signing = bool((config.get("vcs") or {}).get("human_prs"))
         for status_key in self.statuses:
-            os.makedirs(os.path.join(self.root, status_key), exist_ok=True)
+            if status_key != "awaiting_sign" or signing:
+                os.makedirs(os.path.join(self.root, status_key), exist_ok=True)
         ignore = os.path.join(self.root, ".gitignore")
         if not os.path.exists(ignore):
             with open(ignore, "w") as f:
@@ -465,6 +469,8 @@ class LocalTracker:
         """Every issue on the board, as (status_key, key, record)."""
         for status_key in self.statuses:
             folder = os.path.join(self.root, status_key)
+            if not os.path.isdir(folder):
+                continue
             for name in sorted(os.listdir(folder)):
                 key = name[:-3]
                 if name.endswith(".md") and self.KEY.match(key):
@@ -616,6 +622,7 @@ class LocalTracker:
         with self._locked():
             current, path = self._locate(key)
             if current != status_key:
+                os.makedirs(os.path.join(self.root, status_key), exist_ok=True)
                 os.rename(path, os.path.join(self.root, status_key, key + ".md"))
 
     def set_labels(self, key, labels):
@@ -656,6 +663,7 @@ class LocalTracker:
                 if self._load(parent_path)["kind"] != "group":
                     raise TrackerError(f"parent {parent} is a task, not a group — only a group takes children")
             key = f"{self.prefix}-{self._next_number()}"
+            os.makedirs(os.path.join(self.root, state_key), exist_ok=True)
             record = {"title": summary, "kind": "group" if kind == "group" else "task",
                       "parent": parent, "labels": list(labels or []), "blocks": [],
                       "created": self._now(), "description": description or "", "comments": []}
