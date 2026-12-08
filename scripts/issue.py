@@ -12,7 +12,8 @@ Project root = $CLAUDE_PROJECT_DIR, else the current directory. Reads
 and Jira credentials from <project>/.mcp.json → mcpServers.atlassian.env
 (JIRA_URL, JIRA_USERNAME, JIRA_API_TOKEN), falling back to the environment.
 
-Providers: `jira` and `linear` (see scripts/tracker.py). A provider with no
+Providers: `jira`, `linear` and `local` — a board of Markdown files under
+<project>/.claude/dma/tasks/<status_key>/ (see scripts/tracker.py). A provider with no
 backend exits 2; there is no other path, the agent stops and reports.
 
 Exit codes: 0 ok · 1 error · 2 provider not supported · 3 claim rejected (already claimed)

@@ -10,10 +10,13 @@ vcs:
   branch_prefix: "ai/"   # all branches: <branch_prefix><ISSUE-KEY> for both Epic and Task
 
 tasks:
-  provider: # jira / linear — choose one
+  provider: # jira / linear / local — choose one
 
   # When provider: jira — set project_key (and the `jira.transitions` block below).
-  project_key: # Jira project key (issue prefix, e.g. AITSAI)
+  # When provider: local — set project_key too: it is the issue prefix (LOC → LOC-1).
+  # The board is .claude/dma/tasks/<status key>/<KEY>.md; the folder is the status,
+  # so moving a file between folders is a transition. It ignores itself in git.
+  project_key: # Jira project key / local prefix (issue prefix, e.g. AITSAI)
 
   # When provider: linear — set team_key + project instead of project_key.
   # team_key: # Linear team key (issue prefix, e.g. DMI)

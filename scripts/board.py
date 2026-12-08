@@ -26,7 +26,7 @@ Project root = $CLAUDE_PROJECT_DIR, else the current directory. Reads
 mcpServers.atlassian.env (JIRA_* and BITBUCKET_URL, BITBUCKET_USERNAME,
 BITBUCKET_APP_PASSWORD), falling back to the environment.
 
-Trackers: jira and linear (scripts/tracker.py). Hosts: Bitbucket and GitHub
+Trackers: jira, linear and local (scripts/tracker.py). Hosts: Bitbucket and GitHub
 (scripts/vcs.py). A tracker or a host with no backend exits 2 and says so — there
 is no other path, so the run stops rather than pretending the board is clean.
 

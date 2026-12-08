@@ -15,6 +15,13 @@ it into whatever that project's tracker calls it — a display name plus, for Ji
 the numeric transition id it insists on.
 """
 
+import contextlib
+import datetime
+import os
+import re
+
+import yaml
+
 import issue as issue_module
 
 BLOCKED_BY = "is blocked by"
@@ -359,9 +366,330 @@ class LinearTracker:
         return True, ""
 
 
+# -------------------------------------------------------------------- local
+
+class LocalTracker:
+    """A board of Markdown files in the project, for when there is no tracker:
+
+        .claude/dma/tasks/<status_key>/<KEY>.md
+
+    The folder an issue sits in is its status — nothing in the file repeats it —
+    so dragging a file from `to_do/` to `on_hold/` in an editor is a transition.
+    Folders are named by the semantic keys of `tasks.workflow.statuses`; what
+    `read` and `search` report as `status` is the display name beside the key, as
+    with the other backends. The file:
+
+        ---
+        title: Add the export endpoint
+        kind: task              # or group
+        parent: LOC-1
+        labels: [area:api, agent:dev]
+        blocks: [LOC-7]         # this issue blocks LOC-7
+        created: 2026-12-08T10:00:00Z
+        ---
+        the description
+
+        <!-- dma:comment created=2026-12-08T10:05:00Z author=dma -->
+        a comment, oldest first in the file
+
+    The board is per-checkout state: a branch must not carry its own copy of
+    who-is-where, so the folder ignores itself (`tasks/.gitignore` holds `*`).
+    Every read and write takes one lock on `tasks/.lock`; the claim is a move
+    out of the issue's folder under that lock, so of two runners one wins.
+    """
+
+    provider = "local"
+    KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]*-\d+$")
+    COMMENT = re.compile(r"^<!-- dma:comment created=(\S+) author=(\S+) -->$")
+
+    def __init__(self, config, root=None):
+        tasks = config["tasks"]
+        self.prefix = tasks.get("project_key")
+        if not self.prefix or not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", str(self.prefix)):
+            raise TrackerError("tasks.project_key is not set in config.yml — the local board "
+                               "needs it as the issue prefix (e.g. LOC → LOC-1)")
+        self.statuses = tasks["workflow"]["statuses"]
+        self.by_name = {name: key for key, name in self.statuses.items()}
+        self.root = root or os.path.join(issue_module.PROJECT_DIR, ".claude", "dma", "tasks")
+        for status_key in self.statuses:
+            os.makedirs(os.path.join(self.root, status_key), exist_ok=True)
+        ignore = os.path.join(self.root, ".gitignore")
+        if not os.path.exists(ignore):
+            with open(ignore, "w") as f:
+                f.write("*\n")
+
+    def status_name(self, status_key):
+        return self.statuses[status_key]
+
+    def validate_status(self, status_key, key=None):
+        """Any status can follow any other: there is no workflow to consult, only
+        the folder to exist."""
+        if status_key not in self.statuses:
+            raise TrackerError(f"status key '{status_key}' is not in tasks.workflow.statuses; "
+                               f"it has: {', '.join(self.statuses)}")
+
+    # -- storage --------------------------------------------------------
+
+    @contextlib.contextmanager
+    def _locked(self):
+        # Imported here: fcntl is POSIX-only, and the Jira and Linear backends
+        # must not depend on it.
+        import fcntl
+
+        with open(os.path.join(self.root, ".lock"), "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
+    def _check_key(self, key):
+        # The key becomes a path: nothing but PREFIX-N gets near the filesystem.
+        if not self.KEY.match(key or ""):
+            raise TrackerError(f"'{key}' is not an issue key (PREFIX-N)")
+
+    def _locate(self, key):
+        """(status_key, path) of the issue; an issue in two folders is a board a
+        human copied instead of moved, and no guess is made between them."""
+        self._check_key(key)
+        found = [(s, os.path.join(self.root, s, key + ".md")) for s in self.statuses
+                 if os.path.isfile(os.path.join(self.root, s, key + ".md"))]
+        if not found:
+            raise TrackerError(f"{key} not found under {self.root}")
+        if len(found) > 1:
+            raise TrackerError(f"{key} is in more than one status folder: "
+                               f"{', '.join(s for s, _ in found)} — keep one")
+        return found[0]
+
+    def _all(self):
+        """Every issue on the board, as (status_key, key, record)."""
+        for status_key in self.statuses:
+            folder = os.path.join(self.root, status_key)
+            for name in sorted(os.listdir(folder)):
+                key = name[:-3]
+                if name.endswith(".md") and self.KEY.match(key):
+                    yield status_key, key, self._load(os.path.join(folder, name))
+
+    @classmethod
+    def _load(cls, path):
+        """Lenient: a file a human dropped in with no front matter is an issue
+        whose title is its first line."""
+        with open(path) as f:
+            text = f.read()
+        meta, body = {}, text
+        if text.startswith("---\n"):
+            end = text.find("\n---\n", 4)
+            if end == -1 and text.rstrip("\n").endswith("\n---"):
+                end = len(text.rstrip("\n")) - 4
+            if end != -1:
+                try:
+                    meta = yaml.safe_load(text[4:end])
+                except yaml.YAMLError as e:
+                    raise TrackerError(f"{path}: the front matter is not valid YAML: {e}")
+                meta = meta if isinstance(meta, dict) else {}
+                body = text[end + 5:]
+        description, comments, current = [], [], None
+        for line in body.split("\n"):
+            marker = cls.COMMENT.match(line)
+            if marker:
+                current = {"author": marker.group(2), "created": marker.group(1), "lines": []}
+                comments.append(current)
+            elif current is not None:
+                current["lines"].append(line)
+            else:
+                description.append(line)
+        description = "\n".join(description).strip("\n")
+        if not meta.get("title"):
+            first = next((l for l in description.split("\n") if l.strip()), "")
+            meta["title"] = first.lstrip("# ").strip()
+        return {
+            "title": str(meta.get("title") or ""),
+            "kind": "group" if meta.get("kind") == "group" else "task",
+            "parent": meta.get("parent") or None,
+            "labels": [str(l) for l in meta.get("labels") or []],
+            "blocks": [str(b) for b in meta.get("blocks") or []],
+            "created": str(meta.get("created") or ""),
+            "description": description,
+            "comments": [{"author": c["author"], "created": c["created"],
+                          "body": "\n".join(c["lines"]).strip("\n")} for c in comments],
+        }
+
+    @classmethod
+    def _escape(cls, text):
+        """A line of a body that reads as a comment marker would split it on the
+        next load; a leading space keeps it text."""
+        return "\n".join(" " + l if l.startswith("<!-- dma:") else l for l in text.split("\n"))
+
+    @classmethod
+    def _render(cls, record):
+        meta = {"title": record["title"], "kind": record["kind"]}
+        if record["parent"]:
+            meta["parent"] = record["parent"]
+        meta["labels"] = record["labels"]
+        if record["blocks"]:
+            meta["blocks"] = record["blocks"]
+        if record["created"]:
+            meta["created"] = record["created"]
+        out = ["---", yaml.safe_dump(meta, sort_keys=False, allow_unicode=True,
+                                     default_flow_style=None).rstrip("\n"), "---", ""]
+        if record["description"]:
+            out += [cls._escape(record["description"]), ""]
+        for c in record["comments"]:
+            out += [f"<!-- dma:comment created={c['created']} author={c['author']} -->",
+                    cls._escape(c["body"]), ""]
+        return "\n".join(out)
+
+    @staticmethod
+    def _write(path, text):
+        """Whole-file replace: a reader never sees half a file."""
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            f.write(text)
+        os.replace(tmp, path)
+
+    def _update(self, key, change):
+        with self._locked():
+            _, path = self._locate(key)
+            record = self._load(path)
+            change(record)
+            self._write(path, self._render(record))
+
+    @staticmethod
+    def _now():
+        return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    # -- reads ----------------------------------------------------------
+
+    def read(self, key):
+        with self._locked():
+            status_key, path = self._locate(key)
+            record = self._load(path)
+            parent = None
+            if record["parent"]:
+                # A parent that is gone is a broken board, not a task without an
+                # epic: answering "no group" would quietly move the work off the
+                # epic branch onto dev.
+                try:
+                    _, parent_path = self._locate(record["parent"])
+                except TrackerError as e:
+                    raise TrackerError(f"{key} names parent {record['parent']}, which is not on the board: {e}")
+                parent = {"key": record["parent"], "type": self._load(parent_path)["kind"]}
+            blockers = [{"key": k, "status": self.statuses[s]}
+                        for s, k, r in self._all() if key in r["blocks"]]
+        return {
+            "key": key,
+            "title": record["title"],
+            "status": self.statuses[status_key],
+            "labels": record["labels"],
+            "parent": parent,
+            "description": record["description"],
+            "blockers": sorted(blockers, key=lambda b: issue_number(b["key"])),
+            "comments": list(reversed(record["comments"])),
+        }
+
+    def comments(self, key):
+        return self.read(key)["comments"]
+
+    def search(self, status=None, status_not=None, label=None, labels=None, parent=None,
+               kind=None, exclude_key=None, oldest_first=False):
+        """`status` and `status_not` are display names, as the other backends take
+        them; a name no folder carries matches nothing."""
+        wanted = ([label] if label else []) + list(labels or [])
+        with self._locked():
+            rows = [{"key": k, "title": r["title"], "status": self.statuses[s],
+                     "labels": r["labels"], "parent": r["parent"]}
+                    for s, k, r in self._all()
+                    if (status is None or self.statuses[s] == status)
+                    and (status_not is None or self.statuses[s] != status_not)
+                    and all(w in r["labels"] for w in wanted)
+                    and (parent is None or r["parent"] == parent)
+                    and (kind is None or (r["kind"] == "group") == (kind == "group"))
+                    and k != exclude_key]
+        # Keys grow with creation; newest first unless asked otherwise, as a
+        # tracker's default listing would.
+        return sorted(rows, key=lambda r: issue_number(r["key"]), reverse=not oldest_first)
+
+    # -- writes ---------------------------------------------------------
+
+    def set_status(self, key, status_key):
+        self.validate_status(status_key)
+        with self._locked():
+            current, path = self._locate(key)
+            if current != status_key:
+                os.rename(path, os.path.join(self.root, status_key, key + ".md"))
+
+    def set_labels(self, key, labels):
+        def change(record):
+            record["labels"] = list(labels)
+        self._update(key, change)
+
+    def add_comment(self, key, body):
+        def change(record):
+            record["comments"].append({"author": "dma", "created": self._now(), "body": body})
+        self._update(key, change)
+
+    def _next_number(self):
+        """One past the highest number ever issued: `.seq` remembers it, so a
+        deleted issue's key is not handed out again; issues a human created by
+        hand count too."""
+        seq = os.path.join(self.root, ".seq")
+        last = 0
+        if os.path.exists(seq):
+            with open(seq) as f:
+                text = f.read().strip()
+            last = int(text) if text.isdigit() else 0
+        for _, key, _ in self._all():
+            if key.startswith(self.prefix + "-"):
+                last = max(last, issue_number(key))
+        with open(seq, "w") as f:
+            f.write(f"{last + 1}\n")
+        return last + 1
+
+    def create(self, kind, summary, description=None, labels=None, parent=None, state_key=None):
+        state_key = state_key or "to_do"
+        self.validate_status(state_key)
+        with self._locked():
+            if parent:
+                # As in Jira, only a group takes children: a task under a task
+                # would read as having no epic and be built off dev.
+                _, parent_path = self._locate(parent)
+                if self._load(parent_path)["kind"] != "group":
+                    raise TrackerError(f"parent {parent} is a task, not a group — only a group takes children")
+            key = f"{self.prefix}-{self._next_number()}"
+            record = {"title": summary, "kind": "group" if kind == "group" else "task",
+                      "parent": parent, "labels": list(labels or []), "blocks": [],
+                      "created": self._now(), "description": description or "", "comments": []}
+            self._write(os.path.join(self.root, state_key, key + ".md"), self._render(record))
+        return key
+
+    def add_blocks(self, key, blocked_keys):
+        """`key` blocks each of `blocked_keys`; stored on the blocker, found from
+        the other side by `read`."""
+        with self._locked():
+            for blocked in blocked_keys:
+                self._locate(blocked)
+            _, path = self._locate(key)
+            record = self._load(path)
+            record["blocks"] += [b for b in blocked_keys if b not in record["blocks"]]
+            self._write(path, self._render(record))
+
+    def claim(self, key):
+        """The move into in_progress, under the lock: the second runner finds the
+        issue already there and is refused."""
+        with self._locked():
+            try:
+                current, path = self._locate(key)
+            except TrackerError as e:
+                return False, str(e)
+            if current == "in_progress":
+                return False, f"already {self.statuses['in_progress']}"
+            os.rename(path, os.path.join(self.root, "in_progress", key + ".md"))
+        return True, ""
+
+
 # ------------------------------------------------------------------- factory
 
-BACKENDS = {"jira": JiraTracker, "linear": LinearTracker}
+BACKENDS = {"jira": JiraTracker, "linear": LinearTracker, "local": LocalTracker}
 
 
 def open_tracker(config):
